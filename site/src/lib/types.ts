@@ -126,6 +126,24 @@ export interface Vendor {
   reddit_sentiment: string | null;
   created_at: string;
   updated_at: string;
+  // Added by migration 002_vendor_affiliate_enrichment.sql
+  affiliate_tier: number | null;
+  program_type: string | null;
+  affiliate_url: string | null;
+  commission_rate: string | null;
+  commission_notes: string | null;
+  signup_url: string | null;
+  operational_status: 'live' | 'shut_down' | 'for_sale' | 'rebranded' | 'login_gated' | 'unknown' | null;
+  shut_down_reason: string | null;
+  shut_down_verified_at: string | null;
+  coa_url: string | null;
+  coa_pdf_count: number | null;
+  shipping_countries: string[] | null;
+  shipping_policy_url: string | null;
+  price_range_min_usd: number | null;
+  price_range_max_usd: number | null;
+  lab_partner: string | null;
+  last_enriched_at: string | null;
 }
 
 export interface VendorReputation {
