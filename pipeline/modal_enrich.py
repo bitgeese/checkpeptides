@@ -142,3 +142,184 @@ def load_affiliate_config() -> dict:
     for warning in warnings:
         print(f"WARN: {warning}")
     return {"updated": updated, "warnings": warnings}
+
+
+# ─── enrich_vendor ───────────────────────────────────────────────────────────
+
+ENRICH_PATHS = {
+    "coa": ["/coa", "/certificate-of-analysis", "/lab-results", "/third-party-testing", "/quality", "/testing"],
+    # shipping-specific paths first; /faq only as a last-ditch fallback for country extraction
+    "shipping": ["/shipping", "/shipping-policy", "/shipping-information", "/delivery", "/faq"],
+    "products": ["/shop", "/products", "/store", "/peptides"],
+    "about": ["/about"],
+}
+
+CRAWL_TIMEOUT_SECONDS = 20
+CRAWL_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+}
+
+
+def _fetch(url: str) -> tuple[str, int, str]:
+    """Fetch a URL with redirects. Returns (html, status, final_url)."""
+    import requests
+    try:
+        r = requests.get(url, headers=CRAWL_HEADERS, timeout=CRAWL_TIMEOUT_SECONDS, allow_redirects=True)
+        return r.text, r.status_code, r.url
+    except requests.RequestException:
+        return "", 0, url
+
+
+def _fetch_first_200(base_url: str, paths: list[str]) -> tuple[str | None, str]:
+    """Try paths in order, return (url, html) of first 2xx response. (None, '') on total failure."""
+    for path in paths:
+        url = base_url.rstrip("/") + path
+        html, status, final_url = _fetch(url)
+        if 200 <= status < 300 and html:
+            return final_url, html
+    return None, ""
+
+
+@app.function(image=image, secrets=SECRETS, timeout=300, retries=2, max_containers=15)
+def enrich_vendor(slug: str) -> dict:
+    """Enrich a single vendor. Returns a summary dict."""
+    sys.path.insert(0, "/root")
+    from vendor_enrich_helpers import (
+        detect_operational_status,
+        extract_coa_info,
+        extract_shipping_countries,
+        extract_price_range,
+        extract_lab_partner,
+    )
+
+    conn = _get_conn()
+    result: dict = {"slug": slug, "changes": {}, "error": None}
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT id, website, operational_status, coa_url, coa_pdf_count,
+                          shipping_countries, shipping_policy_url,
+                          price_range_min_usd, price_range_max_usd, lab_partner
+                     FROM vendors WHERE slug = %s""",
+                (slug,),
+            )
+            row = cur.fetchone()
+            if not row:
+                result["error"] = "vendor not found"
+                return result
+
+            (vendor_id, website, old_status, old_coa_url, old_coa_count,
+             old_ship_countries, old_ship_url, old_price_min, old_price_max, old_lab) = row
+
+            if not website:
+                result["error"] = "no website on record"
+                return result
+
+            home_html, http_status, final_url = _fetch(website)
+            new_status, reason = detect_operational_status(home_html, final_url, website, http_status)
+
+            _log_change(cur, vendor_id, "operational_status", old_status, new_status, "enrich_vendor")
+
+            if new_status != "live":
+                cur.execute(
+                    """UPDATE vendors SET operational_status = %s, shut_down_reason = COALESCE(%s, shut_down_reason),
+                                          last_enriched_at = NOW() WHERE id = %s""",
+                    (new_status, reason, vendor_id),
+                )
+                conn.commit()
+                result["changes"]["operational_status"] = new_status
+                return result
+
+            coa_info = extract_coa_info(home_html, final_url)
+            coa_page_url, coa_html = _fetch_first_200(website, ENRICH_PATHS["coa"])
+            if coa_page_url and not coa_info["coa_url"]:
+                coa_info["coa_url"] = coa_page_url
+                page_extract = extract_coa_info(coa_html, coa_page_url)
+                coa_info["coa_pdf_count"] = max(coa_info["coa_pdf_count"], page_extract["coa_pdf_count"])
+
+            shipping_url, shipping_html = _fetch_first_200(website, ENRICH_PATHS["shipping"])
+            countries = extract_shipping_countries(shipping_html or home_html)
+
+            _, products_html = _fetch_first_200(website, ENRICH_PATHS["products"])
+            price_range = extract_price_range(products_html or home_html)
+
+            _, about_html = _fetch_first_200(website, ENRICH_PATHS["about"])
+            lab = extract_lab_partner((about_html or "") + home_html)
+
+            updates = {
+                "operational_status": "live",
+                "coa_url": coa_info["coa_url"],
+                "coa_pdf_count": coa_info["coa_pdf_count"],
+                "shipping_countries": countries if countries else None,
+                "shipping_policy_url": shipping_url,
+                "price_range_min_usd": price_range["min"],
+                "price_range_max_usd": price_range["max"],
+                "lab_partner": lab,
+            }
+
+            _log_change(cur, vendor_id, "coa_url", old_coa_url, updates["coa_url"], "enrich_vendor")
+            _log_change(cur, vendor_id, "coa_pdf_count", old_coa_count, updates["coa_pdf_count"], "enrich_vendor")
+            _log_change(cur, vendor_id, "shipping_countries", old_ship_countries, updates["shipping_countries"], "enrich_vendor")
+            _log_change(cur, vendor_id, "shipping_policy_url", old_ship_url, updates["shipping_policy_url"], "enrich_vendor")
+            _log_change(cur, vendor_id, "price_range_min_usd", old_price_min, updates["price_range_min_usd"], "enrich_vendor")
+            _log_change(cur, vendor_id, "price_range_max_usd", old_price_max, updates["price_range_max_usd"], "enrich_vendor")
+            _log_change(cur, vendor_id, "lab_partner", old_lab, updates["lab_partner"], "enrich_vendor")
+
+            cur.execute(
+                """UPDATE vendors SET
+                       operational_status = %s,
+                       coa_url = %s,
+                       coa_pdf_count = %s,
+                       shipping_countries = %s,
+                       shipping_policy_url = %s,
+                       price_range_min_usd = %s,
+                       price_range_max_usd = %s,
+                       lab_partner = %s,
+                       last_enriched_at = NOW()
+                   WHERE id = %s""",
+                (updates["operational_status"], updates["coa_url"], updates["coa_pdf_count"],
+                 updates["shipping_countries"], updates["shipping_policy_url"],
+                 updates["price_range_min_usd"], updates["price_range_max_usd"],
+                 updates["lab_partner"], vendor_id),
+            )
+            conn.commit()
+            result["changes"] = updates
+    except Exception as e:
+        result["error"] = str(e)
+    finally:
+        conn.close()
+
+    return result
+
+
+# ─── Entrypoints ─────────────────────────────────────────────────────────────
+
+@app.local_entrypoint()
+def enrich_all():
+    """Fetch all vendor slugs and enrich them in parallel."""
+    import psycopg2
+    conn = psycopg2.connect(os.environ["SUPABASE_URL"])
+    with conn.cursor() as cur:
+        cur.execute("SELECT slug FROM vendors ORDER BY trust_score DESC NULLS LAST")
+        slugs = [r[0] for r in cur.fetchall()]
+    conn.close()
+
+    print(f"Enriching {len(slugs)} vendors...")
+    results = list(enrich_vendor.map(slugs))
+    ok = sum(1 for r in results if not r["error"])
+    failed = [r["slug"] for r in results if r["error"]]
+    print(f"Done. {ok}/{len(results)} succeeded.")
+    if failed:
+        print(f"Failed: {failed}")
+        for r in results:
+            if r["error"]:
+                print(f"  {r['slug']}: {r['error']}")
+
+
+@app.local_entrypoint()
+def enrich_single(slug: str):
+    """Enrich one vendor by slug."""
+    result = enrich_vendor.remote(slug)
+    print(result)
