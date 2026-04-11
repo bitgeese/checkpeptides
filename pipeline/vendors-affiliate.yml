@@ -2,6 +2,13 @@
 # Researched via Comet browser agent 2026-04-10. Update after network sweeps or program changes.
 # Replace REPLACE_ME placeholders with real ref codes after signup — then run:
 #   modal run modal_enrich.py::load_affiliate_config
+#
+# Network sweep history:
+# - Partnerize marketplace: checked 2026-04-10, 0/15 vendors listed
+# - CJ Affiliate advertiser lookup: checked 2026-04-11 (manual, maciek), 0/15 vendors listed
+# - Awin advertiser directory: checked 2026-04-11 (manual, maciek), 0/15 vendors listed
+# Conclusion: peptide vendor affiliate programs are direct-only in this niche.
+# Next sweep: ~Q3 2026 unless a vendor announces a new program.
 
 # ─── Tier 1: Monetized (direct affiliate programs) ──────────────────────────
 
