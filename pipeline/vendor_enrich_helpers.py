@@ -75,8 +75,7 @@ def detect_operational_status(
             return "for_sale", f"matched pattern: {pattern}"
 
     for pattern in SHUTDOWN_HTML_PATTERNS:
-        if re.search(pattern, html_lower):
-            match = re.search(pattern, html_lower)
+        if match := re.search(pattern, html_lower):
             return "shut_down", f"matched: {match.group(0)[:200]}"
 
     orig_domain = _domain_of(original_url)
@@ -90,7 +89,7 @@ def detect_operational_status(
     return "live", None
 
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from urllib.parse import urljoin
 
 COA_LINK_REGEX = re.compile(r"(?i)(coa|certificate.{0,5}analysis|lab.?results|third.?party.?test)")
@@ -132,7 +131,12 @@ def extract_coa_info(html: str, base_url: str) -> dict:
     pdf_count = 0
 
     for a in soup.find_all("a", href=True):
-        href = a["href"]
+        if not isinstance(a, Tag):
+            continue
+        href_attr = a.get("href")
+        if not isinstance(href_attr, str):
+            continue
+        href = href_attr
         text = (a.get_text() or "").strip()
         combined = f"{href} {text}"
 
