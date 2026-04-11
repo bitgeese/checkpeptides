@@ -323,3 +323,87 @@ def enrich_single(slug: str):
     """Enrich one vendor by slug."""
     result = enrich_vendor.remote(slug)
     print(result)
+
+
+# ─── weekly_monitor ──────────────────────────────────────────────────────────
+
+def _send_telegram(message: str) -> None:
+    """Post a message to @checkpeptides_monitor_bot via Telegram Bot API."""
+    import requests
+    token = os.environ.get("TELEGRAM_BOT_TOKEN")
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID")
+    if not token or not chat_id:
+        print(f"[telegram skipped — no secret] {message[:200]}")
+        return
+    try:
+        requests.post(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            json={"chat_id": chat_id, "text": message, "parse_mode": "Markdown", "disable_web_page_preview": True},
+            timeout=10,
+        )
+    except requests.RequestException as e:
+        print(f"[telegram failed] {e}")
+
+
+def _plausible_events(site_id: str, event_name: str, period: str = "7d") -> list[dict]:
+    """Pull custom event breakdown from Plausible."""
+    import requests
+    api_key = os.environ.get("PLAUSIBLE_API_KEY")
+    if not api_key:
+        return []
+    try:
+        r = requests.get(
+            "https://plausible.io/api/v1/stats/breakdown",
+            headers={"Authorization": f"Bearer {api_key}"},
+            params={
+                "site_id": site_id,
+                "period": period,
+                "property": "event:props:program",
+                "filters": f"event:name=={event_name}",
+                "metrics": "events",
+                "limit": 50,
+            },
+            timeout=15,
+        )
+        if r.status_code == 200:
+            return r.json().get("results", [])
+    except requests.RequestException:
+        pass
+    return []
+
+
+@app.function(
+    image=image,
+    secrets=SECRETS + [modal.Secret.from_name("plausible-api")],
+    timeout=120,
+    schedule=modal.Cron("0 8 * * 1"),
+)
+def weekly_monitor():
+    """Pull Plausible affiliate click events, post weekly summary to Telegram."""
+    site_id = "checkpeptides.com"
+
+    affiliate_events = _plausible_events(site_id, "Outbound: Vendor Affiliate", "7d")
+    direct_events = _plausible_events(site_id, "Outbound: Vendor Direct", "7d")
+
+    lines = ["📊 *CheckPeptides — Weekly Report*", ""]
+
+    if affiliate_events:
+        lines.append("*Tier-1 affiliate clicks (7d):*")
+        for row in sorted(affiliate_events, key=lambda r: -r.get("events", 0)):
+            lines.append(f"• `{row.get('program', 'unknown')}`: {row.get('events', 0)}")
+    else:
+        lines.append("*Tier-1 affiliate clicks (7d):* none")
+
+    lines.append("")
+
+    if direct_events:
+        total_direct = sum(r.get("events", 0) for r in direct_events)
+        lines.append(f"*Tier-2 direct clicks (7d):* {total_direct} total")
+        top3 = sorted(direct_events, key=lambda r: -r.get("events", 0))[:3]
+        for row in top3:
+            lines.append(f"  · {row.get('program', 'unknown')}: {row.get('events', 0)}")
+    else:
+        lines.append("*Tier-2 direct clicks (7d):* none")
+
+    _send_telegram("\n".join(lines))
+    return {"affiliate": len(affiliate_events), "direct": len(direct_events)}
