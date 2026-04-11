@@ -1,92 +1,166 @@
 ---
 import Base from '../../layouts/Base.astro';
-import VendorCard from '../../components/VendorCard.astro';
-import { getAllVendors } from '../../lib/db';
+import { getAllVendorsWithTier } from '../../lib/db';
 import type { Vendor } from '../../lib/types';
 
-const vendors = await getAllVendors() as Vendor[];
+const allVendors = await getAllVendorsWithTier() as Vendor[];
+const liveVendors = allVendors.filter(v => !v.operational_status || v.operational_status === 'live');
+const inactiveVendors = allVendors.filter(v => v.operational_status && v.operational_status !== 'live');
+const tier1Count = liveVendors.filter(
+  v => v.affiliate_tier === 1 && v.affiliate_url && !v.affiliate_url.includes('REPLACE_ME')
+).length;
 
 const pageTitle = 'Peptide Vendors — Trust Scores & Reviews | CheckPeptides';
-const pageDescription = `Compare ${vendors.length} peptide vendors by trust score, COA availability, and third-party testing. Research-backed vendor ratings.`;
+const pageDescription = `Compare ${liveVendors.length} peptide vendors by trust score, COA availability, and third-party testing. Research-backed vendor ratings.`;
+
+function scoreCls(score: number | null) {
+  if (score == null) return 'text-slate-500';
+  if (score >= 80) return 'text-emerald-400';
+  if (score >= 60) return 'text-[#7dd3c0]';
+  if (score >= 40) return 'text-[#f59e0b]';
+  return 'text-red-400';
+}
+
+function statusPretty(status: string | null | undefined): string {
+  if (!status) return '';
+  return status.replace(/_/g, ' ');
+}
 ---
 
 <Base title={pageTitle} description={pageDescription}>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-    <!-- Header -->
-    <div class="mb-8">
-      <nav aria-label="Breadcrumb" class="mb-4">
-        <ol class="flex items-center gap-1.5 text-sm text-slate-400">
-          <li><a href="/" class="hover:text-teal-400 transition-colors">Home</a></li>
-          <li><svg class="w-3.5 h-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg></li>
-          <li><span class="text-slate-200 font-medium">Vendors</span></li>
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <!-- Header strip: dossier treatment -->
+    <header class="mb-10">
+      <nav aria-label="Breadcrumb" class="mb-6">
+        <ol class="flex items-center gap-2 text-[11px] tracking-wider uppercase text-slate-500" style="font-family: 'IBM Plex Mono', monospace;">
+          <li><a href="/" class="hover:text-[#7dd3c0] transition-colors">Home</a></li>
+          <li class="text-slate-700">/</li>
+          <li class="text-slate-200">Vendors</li>
         </ol>
       </nav>
-      <h1 class="text-3xl sm:text-4xl font-bold text-slate-100 mb-3">Peptide Vendors</h1>
-      <p class="text-slate-400 text-lg">
-        {vendors.length} vendors ranked by trust score. Ratings based on COA availability, third-party testing, community reputation, and compliance history.
-      </p>
+
+      <div class="flex items-end justify-between flex-wrap gap-4 mb-4">
+        <div>
+          <h1 class="text-4xl sm:text-5xl text-slate-100 leading-none mb-3" style="font-family: 'DM Serif Display', serif;">
+            Vendor Registry
+          </h1>
+          <p class="text-slate-400 text-base max-w-xl leading-relaxed">
+            Trust-scored listing of peptide vendors tracked by CheckPeptides. Ranked by operational status, partnership tier, then trust score.
+          </p>
+        </div>
+
+        <!-- Census tile -->
+        <div class="flex items-baseline gap-6 pl-6 border-l border-white/[0.06]" style="font-family: 'IBM Plex Mono', monospace;">
+          <div>
+            <div class="text-[9px] uppercase tracking-[0.2em] text-slate-600 mb-1">Active</div>
+            <div class="text-2xl tabular-nums text-slate-100">{liveVendors.length.toString().padStart(2, '0')}</div>
+          </div>
+          <div>
+            <div class="text-[9px] uppercase tracking-[0.2em] text-slate-600 mb-1">Partners</div>
+            <div class="text-2xl tabular-nums text-[#d4a706]">{tier1Count.toString().padStart(2, '0')}</div>
+          </div>
+          <div>
+            <div class="text-[9px] uppercase tracking-[0.2em] text-slate-600 mb-1">Inactive</div>
+            <div class="text-2xl tabular-nums text-slate-500">{inactiveVendors.length.toString().padStart(2, '0')}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="h-px bg-gradient-to-r from-white/[0.1] via-white/[0.05] to-transparent"></div>
+    </header>
+
+    <!-- Legend + filter row -->
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div class="flex flex-wrap items-center gap-2 text-[10px]" style="font-family: 'IBM Plex Mono', monospace;">
+        <span class="text-slate-600 tracking-wider uppercase">Score bands:</span>
+        <span class="px-2 py-0.5 border border-emerald-500/30 text-emerald-400 tracking-wider">80–100 Excellent</span>
+        <span class="px-2 py-0.5 border border-[#7dd3c0]/30 text-[#7dd3c0] tracking-wider">60–79 Good</span>
+        <span class="px-2 py-0.5 border border-[#f59e0b]/30 text-[#f59e0b] tracking-wider">40–59 Caution</span>
+        <span class="px-2 py-0.5 border border-red-500/30 text-red-400 tracking-wider">0–39 Poor</span>
+      </div>
+      <label class="flex items-center gap-2.5 cursor-pointer group">
+        <input type="checkbox" id="only-tier1" class="sr-only peer" />
+        <span class="relative w-4 h-4 border border-slate-600 peer-checked:border-[#d4a706] peer-checked:bg-[#d4a706]/15 transition-colors">
+          <span class="absolute inset-0 flex items-center justify-center text-[#d4a706] opacity-0 peer-checked:opacity-100 transition-opacity text-[10px]" style="font-family: 'IBM Plex Mono', monospace;">✓</span>
+        </span>
+        <span class="text-[10px] tracking-[0.18em] uppercase text-slate-500 group-hover:text-slate-300 transition-colors" style="font-family: 'IBM Plex Mono', monospace;">
+          Partners only
+        </span>
+      </label>
     </div>
 
-    <!-- Score legend -->
-    <div class="flex flex-wrap gap-3 mb-6 text-xs">
-      {[
-        { range: '80–100', label: 'Excellent', color: 'bg-emerald-900/40 text-emerald-300 border-emerald-700' },
-        { range: '60–79', label: 'Good', color: 'bg-blue-900/40 text-blue-300 border-blue-700' },
-        { range: '40–59', label: 'Caution', color: 'bg-yellow-900/40 text-yellow-300 border-yellow-700' },
-        { range: '0–39', label: 'Poor', color: 'bg-red-900/40 text-red-300 border-red-700' },
-      ].map(({ range, label, color }) => (
-        <span class={`px-2.5 py-1 rounded-full border ${color}`}>{label}: {range}</span>
-      ))}
-    </div>
-
-    <!-- Vendors table -->
-    {vendors.length > 0 ? (
-      <div class="overflow-x-auto rounded-xl border border-slate-700">
-        <table class="w-full text-sm">
+    <!-- Main ledger -->
+    {liveVendors.length > 0 ? (
+      <div class="bg-[#0d1220]/70 border border-white/[0.05]" id="vendors-table-wrap">
+        <table class="w-full">
           <thead>
-            <tr class="bg-slate-800 border-b border-slate-700">
-              <th class="text-left px-4 py-3 text-slate-400 font-medium">Vendor</th>
-              <th class="text-center px-4 py-3 text-slate-400 font-medium hidden sm:table-cell">Trust Score</th>
-              <th class="text-center px-4 py-3 text-slate-400 font-medium hidden md:table-cell">COA</th>
-              <th class="text-center px-4 py-3 text-slate-400 font-medium hidden md:table-cell">3rd Party</th>
-              <th class="text-center px-4 py-3 text-slate-400 font-medium hidden lg:table-cell">Reddit</th>
-              <th class="text-right px-4 py-3 text-slate-400 font-medium"></th>
+            <tr class="border-b border-white/[0.06]">
+              <th class="text-left px-5 py-3 text-[9px] tracking-[0.22em] uppercase text-slate-500 font-semibold" style="font-family: 'IBM Plex Mono', monospace;">№</th>
+              <th class="text-left px-4 py-3 text-[9px] tracking-[0.22em] uppercase text-slate-500 font-semibold" style="font-family: 'IBM Plex Mono', monospace;">Vendor</th>
+              <th class="text-center px-4 py-3 text-[9px] tracking-[0.22em] uppercase text-slate-500 font-semibold hidden sm:table-cell" style="font-family: 'IBM Plex Mono', monospace;">Trust</th>
+              <th class="text-center px-4 py-3 text-[9px] tracking-[0.22em] uppercase text-slate-500 font-semibold hidden md:table-cell" style="font-family: 'IBM Plex Mono', monospace;">COA</th>
+              <th class="text-center px-4 py-3 text-[9px] tracking-[0.22em] uppercase text-slate-500 font-semibold hidden md:table-cell" style="font-family: 'IBM Plex Mono', monospace;">3P</th>
+              <th class="text-center px-4 py-3 text-[9px] tracking-[0.22em] uppercase text-slate-500 font-semibold" style="font-family: 'IBM Plex Mono', monospace;">Program</th>
+              <th class="text-right px-5 py-3"></th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-700/50">
-            {vendors.map((vendor, i) => {
-              const v = vendor as any;
-              const score = vendor.trust_score ?? null;
-              const scoreCls = score === null ? 'text-slate-400' : score >= 80 ? 'text-emerald-400' : score >= 60 ? 'text-blue-400' : score >= 40 ? 'text-yellow-400' : 'text-red-400';
+          <tbody>
+            {liveVendors.map((vendor, i) => {
+              const isTier1 = vendor.affiliate_tier === 1 && vendor.affiliate_url && !vendor.affiliate_url.includes('REPLACE_ME');
+              const score = vendor.trust_score;
               return (
-                <tr class="bg-slate-800/50 hover:bg-slate-800 transition-colors">
-                  <td class="px-4 py-3">
-                    <div class="flex items-center gap-2">
-                      <span class="text-slate-500 text-xs w-5">{i + 1}</span>
-                      <a href={`/vendor/${vendor.slug}/`} class="font-medium text-slate-100 hover:text-teal-400 transition-colors">{vendor.name}</a>
-                    </div>
+                <tr
+                  class="border-b border-white/[0.03] hover:bg-white/[0.015] transition-colors"
+                  data-tier1={isTier1 ? '1' : '0'}
+                >
+                  <td class="px-5 py-4 text-[10px] text-slate-600 tabular-nums" style="font-family: 'IBM Plex Mono', monospace;">
+                    {(i + 1).toString().padStart(2, '0')}
                   </td>
-                  <td class="px-4 py-3 text-center hidden sm:table-cell">
-                    <span class={`font-bold text-lg ${scoreCls}`}>{score ?? '—'}</span>
-                    {v.trust_grade && <span class="ml-1 text-xs text-slate-500">{v.trust_grade}</span>}
+                  <td class="px-4 py-4">
+                    <a
+                      href={`/vendor/${vendor.slug}/`}
+                      class="text-slate-100 hover:text-[#7dd3c0] transition-colors text-base"
+                      style="font-family: 'IBM Plex Sans', sans-serif;"
+                    >
+                      {vendor.name}
+                    </a>
                   </td>
-                  <td class="px-4 py-3 text-center hidden md:table-cell">
+                  <td class="px-4 py-4 text-center hidden sm:table-cell">
+                    <span class={`text-lg tabular-nums ${scoreCls(score)}`} style="font-family: 'IBM Plex Mono', monospace;">
+                      {score != null ? Math.round(score) : '—'}
+                    </span>
+                  </td>
+                  <td class="px-4 py-4 text-center hidden md:table-cell">
                     {vendor.coa_available
-                      ? <span class="text-teal-400">✓</span>
-                      : <span class="text-slate-600">—</span>}
+                      ? <span class="text-[#7dd3c0]" style="font-family: 'IBM Plex Mono', monospace;">●</span>
+                      : <span class="text-slate-700" style="font-family: 'IBM Plex Mono', monospace;">○</span>}
                   </td>
-                  <td class="px-4 py-3 text-center hidden md:table-cell">
+                  <td class="px-4 py-4 text-center hidden md:table-cell">
                     {vendor.third_party_tested
-                      ? <span class="text-blue-400">✓</span>
-                      : <span class="text-slate-600">—</span>}
+                      ? <span class="text-[#7dd3c0]" style="font-family: 'IBM Plex Mono', monospace;">●</span>
+                      : <span class="text-slate-700" style="font-family: 'IBM Plex Mono', monospace;">○</span>}
                   </td>
-                  <td class="px-4 py-3 text-center hidden lg:table-cell">
-                    {vendor.reddit_mentions !== null && vendor.reddit_mentions > 0
-                      ? <span class="text-slate-400">{vendor.reddit_mentions}</span>
-                      : <span class="text-slate-600">—</span>}
+                  <td class="px-4 py-4 text-center">
+                    {isTier1 ? (
+                      <span
+                        class="inline-flex items-center gap-1.5 text-[9px] tracking-[0.18em] uppercase text-[#d4a706]"
+                        style="font-family: 'IBM Plex Mono', monospace;"
+                      >
+                        <span class="h-1 w-1 rounded-full bg-[#d4a706] shadow-[0_0_4px_rgba(212,167,6,0.8)]" aria-hidden="true"></span>
+                        Partner
+                      </span>
+                    ) : (
+                      <span class="text-slate-700" style="font-family: 'IBM Plex Mono', monospace;">—</span>
+                    )}
                   </td>
-                  <td class="px-4 py-3 text-right">
-                    <a href={`/vendor/${vendor.slug}/`} class="text-teal-400 hover:text-teal-300 transition-colors text-xs">View →</a>
+                  <td class="px-5 py-4 text-right">
+                    <a
+                      href={`/vendor/${vendor.slug}/`}
+                      class="text-[10px] tracking-[0.16em] uppercase text-slate-500 hover:text-[#7dd3c0] transition-colors"
+                      style="font-family: 'IBM Plex Mono', monospace;"
+                    >
+                      View →
+                    </a>
                   </td>
                 </tr>
               );
@@ -95,17 +169,72 @@ const pageDescription = `Compare ${vendors.length} peptide vendors by trust scor
         </table>
       </div>
     ) : (
-      <div class="bg-slate-800 border border-slate-700 rounded-xl p-12 text-center">
-        <p class="text-slate-400">No vendor data available yet.</p>
+      <div class="bg-[#0d1220]/70 border border-white/[0.05] p-12 text-center">
+        <p class="text-slate-500 text-sm">No vendor data available yet.</p>
       </div>
     )}
 
-    <!-- Methodology note -->
-    <div class="mt-8 bg-slate-800/50 border border-slate-700/50 rounded-xl p-5">
-      <p class="text-sm text-slate-500 leading-relaxed">
-        <strong class="text-slate-400">Scoring methodology:</strong> Trust scores factor in COA availability, third-party testing, community sentiment (Reddit/Trustpilot/BBB), transparency practices, and compliance history. Higher scores indicate better verification practices — not endorsement.
-        <a href="/about/" class="text-teal-400 hover:text-teal-300 transition-colors ml-1">Learn more →</a>
+    <!-- Inactive vendors archive -->
+    {inactiveVendors.length > 0 && (
+      <details class="mt-10 group">
+        <summary class="cursor-pointer inline-flex items-center gap-2 text-[10px] tracking-[0.2em] uppercase text-slate-500 hover:text-[#f59e0b] transition-colors" style="font-family: 'IBM Plex Mono', monospace;">
+          <span class="inline-block w-2 group-open:rotate-90 transition-transform">▸</span>
+          Archive · {inactiveVendors.length} inactive vendor{inactiveVendors.length !== 1 ? 's' : ''}
+        </summary>
+        <div class="mt-4 bg-[#0d1220]/50 border-l-2 border-[#f59e0b]/40 pl-4 pr-4 py-2">
+          <table class="w-full">
+            <tbody>
+              {inactiveVendors.map(vendor => (
+                <tr class="border-b border-white/[0.03] last:border-0">
+                  <td class="py-3">
+                    <a
+                      href={`/vendor/${vendor.slug}/`}
+                      class="text-slate-400 hover:text-slate-200 transition-colors text-sm line-through decoration-slate-700"
+                      style="font-family: 'IBM Plex Sans', sans-serif;"
+                    >
+                      {vendor.name}
+                    </a>
+                  </td>
+                  <td class="py-3 text-right">
+                    <span
+                      class="text-[9px] tracking-[0.2em] uppercase text-[#f59e0b]/80"
+                      style="font-family: 'IBM Plex Mono', monospace;"
+                    >
+                      {statusPretty(vendor.operational_status)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    )}
+
+    <!-- Footnote: methodology -->
+    <footer class="mt-12 pt-6 border-t border-white/[0.05]">
+      <p class="text-[11px] text-slate-500 leading-relaxed max-w-3xl" style="font-family: 'IBM Plex Sans', sans-serif;">
+        <span class="text-slate-400 tracking-wider uppercase text-[9px]" style="font-family: 'IBM Plex Mono', monospace;">Methodology ·</span>
+        Trust scores factor in COA availability, third-party testing, community sentiment (Reddit, Trustpilot, BBB), transparency practices, and compliance history.
+        Affiliate partnerships are <em>never</em> an input to the score.
+        <a href="/about/#methodology" class="text-[#7dd3c0] hover:text-[#5eead4] border-b border-[#7dd3c0]/30 hover:border-[#5eead4]/70 pb-px transition-colors ml-1">Read more →</a>
       </p>
-    </div>
+    </footer>
   </div>
+
+  <script is:inline>
+    (() => {
+      const toggle = document.getElementById('only-tier1');
+      const table = document.getElementById('vendors-table-wrap');
+      if (toggle && table) {
+        toggle.addEventListener('change', () => {
+          const rows = table.querySelectorAll('tbody tr');
+          const checked = toggle.checked;
+          rows.forEach(row => {
+            row.style.display = checked && row.dataset.tier1 !== '1' ? 'none' : '';
+          });
+        });
+      }
+    })();
+  </script>
 </Base>
