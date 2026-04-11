@@ -1,0 +1,99 @@
+# vendors-affiliate.yml — hand-curated source of truth for affiliate programs.
+# Researched via Comet browser agent 2026-04-10. Update after network sweeps or program changes.
+# Replace REPLACE_ME placeholders with real ref codes after signup — then run:
+#   modal run modal_enrich.py::load_affiliate_config
+
+# ─── Tier 1: Monetized (direct affiliate programs) ──────────────────────────
+
+swiss-chems:
+  affiliate_tier: 1
+  program_type: direct
+  affiliate_url: "https://swisschems.is/?ref=REPLACE_ME"
+  commission_rate: "20%"
+  commission_notes: "20% on referral links, 10% on coupon codes. PPC on brand name banned."
+  signup_url: "https://swisschems.is/affiliate-program/"
+
+behemoth-labz:
+  affiliate_tier: 1
+  program_type: direct
+  affiliate_url: "https://behemothlabz.com/?ref=REPLACE_ME"
+  commission_rate: "7-20%"
+  commission_notes: "7% passive, 15% active promotion, 20% on performance. Application-based. Active since 2014."
+  signup_url: "https://behemothlabz.com/affiliate-area/"
+
+limitless-life-nootropics:
+  affiliate_tier: 1
+  program_type: direct
+  affiliate_url: "https://limitlesslifenootropics.com/?ref=REPLACE_ME"
+  commission_rate: "15%"
+  commission_notes: "15% standard, 12% on GLP-1 peptides. WooCommerce AFWC plugin. Requires approval."
+  signup_url: "https://limitlesslifenootropics.com/affiliates/"
+
+sports-technology-labs:
+  affiliate_tier: 1
+  program_type: direct
+  affiliate_url: "https://sportstechnologylabs.com/?ref=REPLACE_ME"
+  commission_rate: "TBD"
+  commission_notes: "Rate not disclosed pre-signup. Register at /affiliate-registration/ to apply."
+  signup_url: "https://sportstechnologylabs.com/affiliate-registration/"
+
+# ─── Dead vendors (operational_status overrides) ────────────────────────────
+
+peptide-sciences:
+  operational_status: shut_down
+  shut_down_reason: "Company voluntarily discontinued all product sales (homepage announcement)."
+  shut_down_verified_at: "2026-04-10"
+
+amino-asylum:
+  operational_status: rebranded
+  shut_down_reason: "Domain redirects to peptidecoupons.com (Soma Chems rebrand)."
+  shut_down_verified_at: "2026-04-10"
+
+american-peptide:
+  operational_status: for_sale
+  shut_down_reason: "Domain listed for sale on GoDaddy ($49,995)."
+  shut_down_verified_at: "2026-04-10"
+
+# ─── Tier 2 (live, no affiliate program) ────────────────────────────────────
+# Default DB value is affiliate_tier=2, operational_status=live. Entries below
+# are listed only to attach commission_notes/research metadata.
+
+core-peptides:
+  affiliate_tier: 2
+  program_type: none
+  commission_notes: "No affiliate infrastructure found (checked /affiliates, /partners, /affiliate-program)."
+
+geo-peptides:
+  affiliate_tier: 2
+  program_type: none
+  commission_notes: "No affiliate infrastructure found."
+
+biotech-peptides:
+  affiliate_tier: 2
+  program_type: none
+  commission_notes: "No affiliate infrastructure found."
+
+blue-sky-peptide:
+  affiliate_tier: 2
+  program_type: none
+  commission_notes: "Loyalty points program exists (customer-facing, not publisher affiliate)."
+
+peptide-pros:
+  affiliate_tier: 2
+  program_type: none
+  commission_notes: "No affiliate infrastructure found."
+
+paradigm-peptides:
+  affiliate_tier: 2
+  program_type: none
+  commission_notes: "No affiliate infrastructure found (/affiliate-login returns 404)."
+
+loti-labs:
+  affiliate_tier: 2
+  program_type: unknown
+  operational_status: login_gated
+  commission_notes: "Entire site login-gated. Affiliate status cannot be verified without a customer account."
+
+# peptide-warehouse: intentionally not listed here — liveness check will flag
+# if the /lander redirect indicates a dead site. If liveness confirms dead, add
+# an operational_status override here after review.
