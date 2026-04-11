@@ -158,6 +158,16 @@ export async function getAllVendors() {
   return queryWithRetry('SELECT * FROM vendors ORDER BY trust_score DESC NULLS LAST');
 }
 
+export async function getAllVendorsWithTier() {
+  return queryWithRetry(
+    `SELECT * FROM vendors
+     ORDER BY
+       CASE WHEN operational_status = 'live' THEN 0 ELSE 1 END,
+       COALESCE(affiliate_tier, 2) ASC,
+       trust_score DESC NULLS LAST`
+  );
+}
+
 export async function getVendorBySlug(slug: string) {
   const rows = await queryWithRetry('SELECT * FROM vendors WHERE slug = $1', [slug]);
   return rows[0] || null;
