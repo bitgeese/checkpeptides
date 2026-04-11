@@ -346,35 +346,76 @@ def _send_telegram(message: str) -> None:
 
 
 def _plausible_events(site_id: str, event_name: str, period: str = "7d") -> list[dict]:
-    """Pull custom event breakdown from Plausible."""
+    """Pull custom event breakdown (grouped by program prop) from Plausible v2 API.
+
+    Normalizes the v2 response into a list of {'program': str, 'events': int} dicts.
+    """
     import requests
     api_key = os.environ.get("PLAUSIBLE_API_KEY")
     if not api_key:
         return []
     try:
-        r = requests.get(
-            "https://plausible.io/api/v1/stats/breakdown",
-            headers={"Authorization": f"Bearer {api_key}"},
-            params={
+        r = requests.post(
+            "https://plausible.io/api/v2/query",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
                 "site_id": site_id,
-                "period": period,
-                "property": "event:props:program",
-                "filters": f"event:name=={event_name}",
-                "metrics": "events",
-                "limit": 50,
+                "metrics": ["events"],
+                "date_range": period,
+                "dimensions": ["event:props:program"],
+                "filters": [["is", "event:name", [event_name]]],
+                "order_by": [["events", "desc"]],
             },
             timeout=15,
         )
         if r.status_code == 200:
-            return r.json().get("results", [])
+            raw = r.json().get("results", [])
+            return [
+                {
+                    "program": (row.get("dimensions") or ["(none)"])[0],
+                    "events": (row.get("metrics") or [0])[0],
+                }
+                for row in raw
+            ]
     except requests.RequestException:
         pass
     return []
 
 
+def _plausible_totals(site_id: str, period: str = "7d") -> dict:
+    """Return {'visitors': int, 'pageviews': int} for the site over the period."""
+    import requests
+    api_key = os.environ.get("PLAUSIBLE_API_KEY")
+    if not api_key:
+        return {"visitors": 0, "pageviews": 0}
+    try:
+        r = requests.post(
+            "https://plausible.io/api/v2/query",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "site_id": site_id,
+                "metrics": ["visitors", "pageviews"],
+                "date_range": period,
+            },
+            timeout=15,
+        )
+        if r.status_code == 200 and r.json().get("results"):
+            m = r.json()["results"][0]["metrics"]
+            return {"visitors": m[0], "pageviews": m[1]}
+    except requests.RequestException:
+        pass
+    return {"visitors": 0, "pageviews": 0}
+
+
 @app.function(
     image=image,
-    secrets=SECRETS + [modal.Secret.from_name("plausible-api")],
+    secrets=SECRETS + [modal.Secret.from_name("plausible-monitor")],
     timeout=120,
     schedule=modal.Cron("0 8 * * 1"),
 )
@@ -382,10 +423,15 @@ def weekly_monitor():
     """Pull Plausible affiliate click events, post weekly summary to Telegram."""
     site_id = "checkpeptides.com"
 
+    totals = _plausible_totals(site_id, "7d")
     affiliate_events = _plausible_events(site_id, "Outbound: Vendor Affiliate", "7d")
     direct_events = _plausible_events(site_id, "Outbound: Vendor Direct", "7d")
 
-    lines = ["📊 *CheckPeptides — Weekly Report*", ""]
+    lines = [
+        "📊 *CheckPeptides — Weekly Report*",
+        f"👥 Traffic: {totals['visitors']:,} visitors, {totals['pageviews']:,} pageviews",
+        "",
+    ]
 
     if affiliate_events:
         lines.append("*Tier-1 affiliate clicks (7d):*")
