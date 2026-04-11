@@ -168,6 +168,40 @@ export async function getAllVendorsWithTier() {
   );
 }
 
+// Curated list of peptides commonly offered by peptide therapy clinics.
+// Used by the clinic detail page to create a clinic → peptide internal
+// link graph (7,836 clinics × N peptides = N×7836 backlinks) that bridges
+// the indexing gap between heavily-crawled clinic pages and the smaller
+// peptide page set.
+const FEATURED_CLINIC_PEPTIDE_SLUGS = [
+  'sermorelin',
+  'tesamorelin',
+  'ipamorelin',
+  'cjc-1295',
+  'bpc-157',
+  'tb-500',
+  'semaglutide',
+  'tirzepatide',
+  'nad',
+  'ghk-cu',
+  'thymosin-alpha-1',
+  'mots-c',
+];
+
+export async function getFeaturedClinicPeptides() {
+  const rows = await queryWithRetry(
+    `SELECT slug, name, trust_score, common_use_cases
+       FROM peptides
+      WHERE slug = ANY($1)`,
+    [FEATURED_CLINIC_PEPTIDE_SLUGS]
+  );
+  // Preserve the curated order
+  const bySlug = new Map(rows.map((r: any) => [r.slug, r]));
+  return FEATURED_CLINIC_PEPTIDE_SLUGS
+    .map(s => bySlug.get(s))
+    .filter(Boolean);
+}
+
 export async function getVendorBySlug(slug: string) {
   const rows = await queryWithRetry('SELECT * FROM vendors WHERE slug = $1', [slug]);
   return rows[0] || null;

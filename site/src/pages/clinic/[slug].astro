@@ -2,15 +2,22 @@
 import Base from '../../layouts/Base.astro';
 import Breadcrumb from '../../components/Breadcrumb.astro';
 import ClinicCard from '../../components/ClinicCard.astro';
-import { getAllClinics, getClinicBySlug, getClinicsByCity } from '../../lib/db';
+import { getAllClinics, getClinicBySlug, getClinicsByCity, getFeaturedClinicPeptides } from '../../lib/db';
 import type { Clinic } from '../../lib/types';
 
 export async function getStaticPaths() {
   const clinics = await getAllClinics();
-  return clinics.map(c => ({ params: { slug: c.slug } }));
+  // Fetch featured peptide list once for the whole build, pass as props
+  // to avoid 7836 duplicate queries during SSG.
+  const featuredPeptides = await getFeaturedClinicPeptides();
+  return clinics.map(c => ({
+    params: { slug: c.slug },
+    props: { featuredPeptides },
+  }));
 }
 
 const { slug } = Astro.params;
+const { featuredPeptides } = Astro.props as { featuredPeptides: Array<{ slug: string; name: string; trust_score: number | null; common_use_cases: string[] | null }> };
 const clinic = await getClinicBySlug(slug!) as Clinic;
 if (!clinic) return Astro.redirect('/404');
 
@@ -173,6 +180,40 @@ const pageDescription = `${clinic.name} in ${cityState || 'the US'}. ${rating > 
               ))}
             </dl>
           </div>
+        )}
+
+        <!-- Popular peptide therapies — bridges clinic → peptide link graph -->
+        {featuredPeptides && featuredPeptides.length > 0 && (
+          <section class="bg-[#0d1220]/70 border border-white/[0.05] p-6">
+            <div class="flex items-baseline gap-3 mb-4">
+              <h2
+                class="text-[10px] tracking-[0.22em] uppercase text-slate-400 font-semibold"
+                style="font-family: 'IBM Plex Mono', monospace;"
+              >
+                Popular Peptide Therapies
+              </h2>
+              <span class="flex-1 h-px bg-gradient-to-r from-white/[0.08] to-transparent" aria-hidden="true"></span>
+            </div>
+            <p class="text-sm text-slate-400 leading-relaxed mb-4">
+              Peptides commonly administered at medical weight-loss, anti-aging, and regenerative clinics. Follow any link for clinical trial data, FDA status, and trust score.
+            </p>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2">
+              {featuredPeptides.map(p => (
+                <a
+                  href={`/peptide/${p.slug}/`}
+                  class="group flex items-baseline gap-2 text-sm text-slate-300 hover:text-[#7dd3c0] transition-colors py-1"
+                >
+                  <span class="text-slate-600 text-xs opacity-60 group-hover:text-[#7dd3c0]/60" style="font-family: 'IBM Plex Mono', monospace;">→</span>
+                  <span class="border-b border-transparent group-hover:border-[#7dd3c0]/40 transition-colors" style="font-family: 'IBM Plex Sans', sans-serif;">
+                    {p.name}
+                  </span>
+                </a>
+              ))}
+            </div>
+            <p class="text-[11px] text-slate-600 italic mt-4 leading-relaxed">
+              Listings are informational only. Verify which specific peptides are available at this clinic before booking.
+            </p>
+          </section>
         )}
 
         <!-- Nearby clinics -->
