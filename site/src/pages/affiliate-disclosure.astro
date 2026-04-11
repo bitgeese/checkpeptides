@@ -1,0 +1,137 @@
+---
+import Base from '../layouts/Base.astro';
+
+const pageTitle = 'Affiliate Disclosure — CheckPeptides';
+const pageDescription = 'How CheckPeptides earns money and why trust scores are never influenced by affiliate relationships.';
+---
+
+<Base title={pageTitle} description={pageDescription}>
+  <article class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+    <!-- Dossier header -->
+    <header class="mb-10">
+      <div
+        class="text-[10px] tracking-[0.22em] uppercase text-[#d4a706] mb-4 flex items-center gap-3"
+        style="font-family: 'IBM Plex Mono', monospace;"
+      >
+        <span class="h-1 w-1 rounded-full bg-[#d4a706] shadow-[0_0_6px_rgba(212,167,6,0.8)]" aria-hidden="true"></span>
+        <span>Disclosure Statement</span>
+        <span class="flex-1 h-px bg-gradient-to-r from-[#d4a706]/25 to-transparent"></span>
+      </div>
+      <h1
+        class="text-4xl sm:text-5xl text-slate-100 leading-tight mb-3"
+        style="font-family: 'DM Serif Display', serif;"
+      >
+        How we make money
+      </h1>
+      <p
+        class="text-[11px] tracking-wider text-slate-500"
+        style="font-family: 'IBM Plex Mono', monospace;"
+      >
+        Issued 2026-04-10 · Reviewed quarterly
+      </p>
+    </header>
+
+    <!-- Section: What this means -->
+    <section class="mb-10">
+      <h2
+        class="text-[10px] tracking-[0.22em] uppercase text-slate-400 mb-3 flex items-center gap-3"
+        style="font-family: 'IBM Plex Mono', monospace;"
+      >
+        <span>§ 1 · Relationships</span>
+        <span class="flex-1 h-px bg-gradient-to-r from-white/[0.08] to-transparent"></span>
+      </h2>
+      <p class="text-slate-300 leading-relaxed mb-4">
+        CheckPeptides participates in affiliate marketing programs with a small set of peptide vendors. When you click a
+        <span class="text-[#d4a706]" style="font-family: 'IBM Plex Mono', monospace;">Sponsored · Affiliate</span>
+        button and complete a purchase, we may receive a commission at no additional cost to you.
+      </p>
+      <p class="text-slate-400 text-sm leading-relaxed">
+        Plain <span class="text-[#7dd3c0]">Visit</span> links are <em>not</em> monetized — they route directly to the vendor with no tracking on our side. If it doesn't say <span class="text-[#d4a706]" style="font-family: 'IBM Plex Mono', monospace;">Sponsored</span>, we don't earn from it.
+      </p>
+    </section>
+
+    <!-- Section: Partners -->
+    <section class="mb-10">
+      <h2
+        class="text-[10px] tracking-[0.22em] uppercase text-slate-400 mb-3 flex items-center gap-3"
+        style="font-family: 'IBM Plex Mono', monospace;"
+      >
+        <span>§ 2 · Current Partners</span>
+        <span class="flex-1 h-px bg-gradient-to-r from-white/[0.08] to-transparent"></span>
+      </h2>
+      <p class="text-slate-300 leading-relaxed mb-4">
+        Vendors currently in our affiliate program are the ones that (a) run public programs and (b) have approved us as a publisher. As of the latest update:
+      </p>
+      <ul class="space-y-2 text-sm" style="font-family: 'IBM Plex Mono', monospace;">
+        <li class="flex items-baseline gap-3 text-slate-200">
+          <span class="text-[#d4a706]">·</span>
+          <a href="/vendor/swiss-chems/" class="hover:text-[#d4a706] transition-colors">Swiss Chems</a>
+          <span class="text-slate-600 text-xs">— direct program</span>
+        </li>
+        <li class="flex items-baseline gap-3 text-slate-200">
+          <span class="text-[#d4a706]">·</span>
+          <a href="/vendor/behemoth-labz/" class="hover:text-[#d4a706] transition-colors">Behemoth Labz</a>
+          <span class="text-slate-600 text-xs">— direct program</span>
+        </li>
+        <li class="flex items-baseline gap-3 text-slate-200">
+          <span class="text-[#d4a706]">·</span>
+          <a href="/vendor/limitless-life-nootropics/" class="hover:text-[#d4a706] transition-colors">Limitless Life Nootropics</a>
+          <span class="text-slate-600 text-xs">— direct program</span>
+        </li>
+        <li class="flex items-baseline gap-3 text-slate-200">
+          <span class="text-[#d4a706]">·</span>
+          <a href="/vendor/sports-technology-labs/" class="hover:text-[#d4a706] transition-colors">Sports Technology Labs</a>
+          <span class="text-slate-600 text-xs">— direct program</span>
+        </li>
+      </ul>
+      <p class="text-slate-500 text-xs leading-relaxed mt-4 italic">
+        This list may expand or contract as vendors enter or exit the market. The live vendor page is always authoritative.
+      </p>
+    </section>
+
+    <!-- Section: Firewall -->
+    <section class="mb-10 p-6 border-l-2 border-[#7dd3c0]/50 bg-[#0d1220]/50">
+      <h2
+        class="text-[10px] tracking-[0.22em] uppercase text-[#7dd3c0] mb-3 flex items-center gap-3"
+        style="font-family: 'IBM Plex Mono', monospace;"
+      >
+        <span>§ 3 · Editorial Firewall</span>
+        <span class="flex-1 h-px bg-gradient-to-r from-[#7dd3c0]/20 to-transparent"></span>
+      </h2>
+      <p class="text-slate-200 leading-relaxed text-base mb-3">
+        The trust score algorithm uses publicly verifiable signals only: COA availability, third-party testing, FDA compliance history, community sentiment, and regulatory status.
+      </p>
+      <p class="text-slate-100 leading-relaxed font-medium">
+        Affiliate relationships are never an input, bonus, or penalty in the scoring formula.
+      </p>
+      <p class="text-slate-400 text-sm leading-relaxed mt-4">
+        This is not aspirational. It is a technical property of the pipeline — the scoring code has no awareness of which vendors pay us.
+        Read the full
+        <a href="/about/#methodology" class="text-[#7dd3c0] hover:text-[#5eead4] border-b border-[#7dd3c0]/30 hover:border-[#5eead4]/70 pb-px transition-colors">methodology</a>.
+      </p>
+    </section>
+
+    <!-- Section: FTC -->
+    <section class="mb-10">
+      <h2
+        class="text-[10px] tracking-[0.22em] uppercase text-slate-400 mb-3 flex items-center gap-3"
+        style="font-family: 'IBM Plex Mono', monospace;"
+      >
+        <span>§ 4 · FTC Compliance</span>
+        <span class="flex-1 h-px bg-gradient-to-r from-white/[0.08] to-transparent"></span>
+      </h2>
+      <p class="text-slate-400 text-sm leading-relaxed">
+        This disclosure is provided in accordance with the U.S. Federal Trade Commission's guidelines on endorsements and testimonials
+        (16 CFR § 255). We aim to be upfront about our monetization so you can make informed decisions about how to evaluate our recommendations.
+      </p>
+    </section>
+
+    <!-- Signature -->
+    <footer class="pt-6 border-t border-white/[0.06]">
+      <p class="text-[11px] text-slate-500 tracking-wide" style="font-family: 'IBM Plex Mono', monospace;">
+        CheckPeptides Editorial ·
+        <a href="/about/" class="text-[#7dd3c0] hover:text-[#5eead4] transition-colors">About</a>
+      </p>
+    </footer>
+  </article>
+</Base>

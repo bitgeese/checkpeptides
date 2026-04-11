@@ -77,7 +77,7 @@ const faqItems = [
     </section>
 
     <!-- Methodology -->
-    <section class="mb-10">
+    <section id="methodology" class="mb-10 scroll-mt-24">
       <h2 class="text-xl font-semibold text-slate-100 mb-4">Trust Score Methodology</h2>
       <div class="space-y-4">
         <div class="bg-slate-800 border border-slate-700 rounded-xl p-6">
@@ -143,6 +143,32 @@ const faqItems = [
             <p class="text-sm text-slate-400 leading-relaxed">{src.desc}</p>
           </div>
         ))}
+      </div>
+    </section>
+
+    <!-- Monetization / editorial firewall -->
+    <section id="monetization" class="mb-10 scroll-mt-24">
+      <h2 class="text-xl font-semibold text-slate-100 mb-4 flex items-baseline gap-3">
+        <span>How we make money</span>
+        <span class="text-[10px] tracking-[0.2em] uppercase text-[#d4a706]" style="font-family: 'IBM Plex Mono', monospace;">Disclosure</span>
+      </h2>
+      <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 space-y-3">
+        <p class="text-sm text-slate-300 leading-relaxed">
+          CheckPeptides earns affiliate commissions from a small number of vendors that run public affiliate programs. When you click a
+          <span class="text-[#d4a706]" style="font-family: 'IBM Plex Mono', monospace;">Sponsored · Affiliate</span>
+          button and make a purchase, we may receive a commission at no additional cost to you.
+        </p>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          <strong class="text-slate-100">Current affiliate partners:</strong> Swiss Chems, Behemoth Labz, Limitless Life Nootropics, Sports Technology Labs.
+        </p>
+        <p class="text-sm text-slate-400 leading-relaxed">
+          Every other vendor renders a plain <span class="text-[#7dd3c0]">Visit</span> link that we do not monetize. Vendors we cannot verify as operational are preserved with a prominent inactive notice rather than removed.
+        </p>
+        <p class="text-sm text-slate-200 leading-relaxed pt-3 border-t border-slate-700">
+          <strong class="text-slate-100">The trust score algorithm has zero monetization inputs.</strong>
+          Affiliate status is never a ranking factor, bonus, or penalty — this is enforced by the pipeline code, not a policy.
+          See the <a href="/affiliate-disclosure/" class="text-[#7dd3c0] hover:text-[#5eead4] border-b border-[#7dd3c0]/30 hover:border-[#5eead4]/70 pb-px transition-colors">full affiliate disclosure</a>.
+        </p>
       </div>
     </section>
 
