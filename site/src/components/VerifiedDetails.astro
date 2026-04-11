@@ -7,10 +7,20 @@ interface Props {
 
 const { vendor } = Astro.props;
 
+// Postgres NUMERIC columns come back as strings from `pg`. Coerce at the boundary.
+function toNum(v: unknown): number | null {
+  if (v == null) return null;
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+const priceMin = toNum(vendor.price_range_min_usd);
+const priceMax = toNum(vendor.price_range_max_usd);
+
 const hasCoa = !!vendor.coa_url;
 const hasLab = !!vendor.lab_partner;
 const hasShipping = vendor.shipping_countries && vendor.shipping_countries.length > 0;
-const hasPrice = vendor.price_range_min_usd != null && vendor.price_range_max_usd != null;
+const hasPrice = priceMin != null && priceMax != null;
 const anyData = hasCoa || hasLab || hasShipping || hasPrice;
 
 const enrichedDate = vendor.last_enriched_at
@@ -117,9 +127,9 @@ function priceFmt(n: number | null): string {
             Price Range
           </dt>
           <dd class="flex-1 text-sm text-slate-200 tabular-nums" style="font-family: 'IBM Plex Mono', monospace;">
-            {priceFmt(vendor.price_range_min_usd)}
+            {priceFmt(priceMin)}
             <span class="mx-1 text-slate-600">–</span>
-            {priceFmt(vendor.price_range_max_usd)}
+            {priceFmt(priceMax)}
             <span class="ml-1.5 text-[10px] text-slate-600">USD</span>
           </dd>
         </div>
