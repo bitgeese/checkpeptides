@@ -2,6 +2,10 @@
 import Base from '../../layouts/Base.astro';
 import Breadcrumb from '../../components/Breadcrumb.astro';
 import TrustScore from '../../components/TrustScore.astro';
+import VendorCTA from '../../components/VendorCTA.astro';
+import OperationalStatusBanner from '../../components/OperationalStatusBanner.astro';
+import VerifiedDetails from '../../components/VerifiedDetails.astro';
+import AffiliateProgramCard from '../../components/AffiliateProgramCard.astro';
 import { getAllVendors, getVendorBySlug, getReputationForVendor } from '../../lib/db';
 import type { Vendor, VendorReputation } from '../../lib/types';
 
@@ -76,6 +80,8 @@ const pageDescription = `${vendor.name} trust score: ${vendor.trust_score ?? 'N/
   <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
     <Breadcrumb items={breadcrumbItems} />
 
+    <OperationalStatusBanner vendor={vendor} />
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <!-- Main content -->
       <div class="lg:col-span-2 space-y-6">
@@ -137,6 +143,9 @@ const pageDescription = `${vendor.name} trust score: ${vendor.trust_score ?? 'N/
             <p class="text-slate-300 leading-relaxed">{vendor.description}</p>
           </div>
         )}
+
+        <!-- Affiliate disclosure (tier 1 only; renders nothing otherwise) -->
+        <AffiliateProgramCard vendor={vendor} />
 
         <!-- FDA Warnings -->
         {fdaWarnings.length > 0 && (
@@ -253,17 +262,13 @@ const pageDescription = `${vendor.name} trust score: ${vendor.trust_score ?? 'N/
             )}
           </dl>
 
-          {vendor.website && (
-            <a
-              href={vendor.website}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="mt-4 block w-full text-center py-2.5 px-4 bg-teal-600 hover:bg-teal-500 text-white font-semibold rounded-lg transition-colors text-sm"
-            >
-              Visit Vendor →
-            </a>
-          )}
+          <div class="mt-5">
+            <VendorCTA vendor={vendor} location="vendor-page" />
+          </div>
         </div>
+
+        <!-- Verified details — spec-sheet card -->
+        <VerifiedDetails vendor={vendor} />
 
         <!-- Disclaimer -->
         <div class="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
