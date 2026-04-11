@@ -1,0 +1,108 @@
+---
+import Base from '../../layouts/Base.astro';
+import PeptideCard from '../../components/PeptideCard.astro';
+import { getAllPeptides } from '../../lib/db';
+import type { Peptide } from '../../lib/types';
+
+const peptides = await getAllPeptides() as Peptide[];
+
+const evidenceLevels = [
+  { key: 'all', label: 'All Peptides' },
+  { key: 'fda_approved', label: 'FDA Approved' },
+  { key: 'strong_clinical_evidence', label: 'Strong Evidence' },
+  { key: 'emerging_research', label: 'Emerging Research' },
+  { key: 'preclinical_only', label: 'Preclinical Only' },
+  { key: 'insufficient_data', label: 'Insufficient Data' },
+];
+
+const pageTitle = 'All Peptides — Trust Scores & Research Rankings | CheckPeptides';
+const pageDescription = `Browse ${peptides.length} peptides ranked by trust score. FDA approval status, clinical trial counts, evidence levels, and safety data for each peptide.`;
+---
+
+<Base title={pageTitle} description={pageDescription}>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <!-- Header -->
+    <div class="mb-8">
+      <nav aria-label="Breadcrumb" class="mb-4">
+        <ol class="flex items-center gap-1.5 text-sm text-slate-400">
+          <li><a href="/" class="hover:text-teal-400 transition-colors">Home</a></li>
+          <li><svg class="w-3.5 h-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg></li>
+          <li><span class="text-slate-200 font-medium">Peptides</span></li>
+        </ol>
+      </nav>
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-100 mb-3">Peptide Database</h1>
+      <p class="text-slate-400 text-lg">
+        {peptides.length} peptides ranked by trust score. Based on clinical trial data, FDA events, and research evidence.
+      </p>
+    </div>
+
+    <!-- Filter buttons (JS-powered) -->
+    <div id="filter-bar" class="flex flex-wrap gap-2 mb-6">
+      {evidenceLevels.map(({ key, label }) => (
+        <button
+          data-filter={key}
+          class={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors filter-btn ${key === 'all' ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-800 text-slate-400 border-slate-600 hover:border-teal-500 hover:text-teal-400'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+
+    <!-- Grid -->
+    {peptides.length > 0 ? (
+      <div id="peptide-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {peptides.map(p => {
+          const ev = (p as any).evidence_level ?? 'insufficient_data';
+          return (
+            <div data-evidence={ev} class="peptide-item">
+              <PeptideCard peptide={p} />
+            </div>
+          );
+        })}
+      </div>
+    ) : (
+      <div class="bg-slate-800 border border-slate-700 rounded-xl p-12 text-center">
+        <p class="text-slate-400">No peptide data available yet.</p>
+      </div>
+    )}
+
+    <div id="no-results" class="hidden text-center py-12">
+      <p class="text-slate-400">No peptides match the selected filter.</p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  const filterBar = document.getElementById('filter-bar');
+  const items = document.querySelectorAll<HTMLElement>('.peptide-item');
+  const noResults = document.getElementById('no-results');
+  const grid = document.getElementById('peptide-grid');
+
+  filterBar?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.filter-btn');
+    if (!btn) return;
+    const filter = btn.dataset.filter ?? 'all';
+
+    // Update button styles
+    document.querySelectorAll<HTMLButtonElement>('.filter-btn').forEach(b => {
+      const active = b.dataset.filter === filter;
+      b.className = `px-3 py-1.5 rounded-full text-sm font-medium border transition-colors filter-btn ${
+        active
+          ? 'bg-teal-600 text-white border-teal-600'
+          : 'bg-slate-800 text-slate-400 border-slate-600 hover:border-teal-500 hover:text-teal-400'
+      }`;
+    });
+
+    // Filter items
+    let visible = 0;
+    items.forEach(item => {
+      const ev = item.dataset.evidence ?? '';
+      const show = filter === 'all' || ev === filter;
+      item.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+
+    if (noResults) noResults.style.display = visible === 0 ? '' : 'none';
+    if (grid) grid.style.display = visible === 0 ? 'none' : '';
+  });
+</script>

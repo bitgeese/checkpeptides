@@ -1,0 +1,100 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Breadcrumb from '../../../components/Breadcrumb.astro';
+import { getAllStates, getStateBySlug, getCitiesByState } from '../../../lib/db';
+import type { State, City } from '../../../lib/types';
+
+export async function getStaticPaths() {
+  const states = await getAllStates() as State[];
+  return states.map(s => ({ params: { state: s.slug } }));
+}
+
+const { state: stateSlug } = Astro.params;
+const state = await getStateBySlug(stateSlug!) as State;
+if (!state) return Astro.redirect('/404');
+
+const cities = await getCitiesByState(state.id) as City[];
+
+const breadcrumbItems = [
+  { label: 'Home', href: '/' },
+  { label: 'Clinics', href: '/clinics/' },
+  { label: state.name, href: `/clinics/${state.slug}/` },
+];
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'ItemList',
+      name: `Peptide Therapy Clinics in ${state.name}`,
+      itemListElement: cities.map((c, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: c.name,
+        url: new URL(`/clinics/${state.slug}/${c.slug}/`, Astro.site).toString(),
+      })),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: breadcrumbItems.map((item, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: item.label,
+        item: new URL(item.href, Astro.site).toString(),
+      })),
+    },
+  ],
+};
+
+const pageTitle = `Peptide Therapy Clinics in ${state.name} | CheckPeptides`;
+const pageDescription = `Find peptide therapy clinics in ${state.name}. Browse ${state.clinic_count} clinics across ${cities.length} cities. Verified providers offering peptide treatments.`;
+---
+
+<Base title={pageTitle} description={pageDescription} schema={schema}>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <Breadcrumb items={breadcrumbItems} />
+
+    <div class="mb-8">
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-100 mb-3">
+        Peptide Therapy Clinics in {state.name}
+      </h1>
+      <p class="text-slate-400 text-lg">
+        {state.clinic_count} clinic{state.clinic_count !== 1 ? 's' : ''} across {cities.length} cit{cities.length !== 1 ? 'ies' : 'y'} in {state.name}. Select a city to browse local providers.
+      </p>
+    </div>
+
+    <!-- State intro text -->
+    <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 mb-8">
+      <h2 class="text-lg font-semibold text-slate-100 mb-2">Peptide Therapy in {state.name}</h2>
+      <p class="text-slate-400 leading-relaxed">
+        {state.name} has {state.clinic_count} peptide therapy clinic{state.clinic_count !== 1 ? 's' : ''} listed in our directory. These providers offer various peptide treatments including hormone optimization, recovery protocols, and longevity therapies. Always verify credentials and consult a licensed healthcare provider before starting any peptide regimen.
+      </p>
+    </div>
+
+    <!-- City grid -->
+    {cities.length > 0 ? (
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+        {cities.map(city => (
+          <a
+            href={`/clinics/${state.slug}/${city.slug}/`}
+            class="group bg-slate-800 border border-slate-700 hover:border-teal-500 rounded-xl p-4 transition-colors"
+          >
+            <p class="font-semibold text-slate-100 group-hover:text-teal-400 transition-colors text-sm mb-1">{city.name}</p>
+            <p class="text-xs text-slate-500">{city.clinic_count} clinic{city.clinic_count !== 1 ? 's' : ''}</p>
+          </a>
+        ))}
+      </div>
+    ) : (
+      <div class="bg-slate-800 border border-slate-700 rounded-xl p-10 text-center">
+        <p class="text-slate-400">No cities found for {state.name}.</p>
+      </div>
+    )}
+
+    <!-- Back link -->
+    <div class="mt-10 pt-6 border-t border-slate-700">
+      <a href="/clinics/" class="text-teal-400 hover:text-teal-300 transition-colors text-sm">
+        ← All States
+      </a>
+    </div>
+  </div>
+</Base>

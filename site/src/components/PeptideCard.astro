@@ -1,0 +1,93 @@
+---
+import type { Peptide } from '../lib/types';
+import TrustScore from './TrustScore.astro';
+
+interface Props {
+  peptide: Peptide;
+}
+
+const { peptide } = Astro.props;
+
+const p = peptide as any;
+const grade = p.trust_grade ?? peptide.trust_label ?? null;
+const evidenceLevelMap: Record<string, string> = {
+  fda_approved: 'FDA Approved',
+  strong_clinical_evidence: 'Strong Evidence',
+  emerging_research: 'Emerging Research',
+  preclinical_only: 'Preclinical Only',
+  insufficient_data: 'Insufficient Data',
+};
+const evidenceLabel = p.evidence_level ? (evidenceLevelMap[p.evidence_level] ?? p.evidence_level) : null;
+
+const evidenceDotColor: Record<string, string> = {
+  fda_approved: 'bg-emerald-400',
+  strong_clinical_evidence: 'bg-blue-400',
+  emerging_research: 'bg-yellow-400',
+  preclinical_only: 'bg-orange-400',
+  insufficient_data: 'bg-slate-500',
+};
+const evidenceBadgeClass: Record<string, string> = {
+  fda_approved: 'bg-emerald-500/[0.1] text-emerald-300 border border-emerald-500/25',
+  strong_clinical_evidence: 'bg-blue-500/[0.1] text-blue-300 border border-blue-500/25',
+  emerging_research: 'bg-yellow-500/[0.1] text-yellow-300 border border-yellow-500/25',
+  preclinical_only: 'bg-orange-500/[0.1] text-orange-300 border border-orange-500/25',
+  insufficient_data: 'bg-slate-500/[0.1] text-slate-400 border border-slate-500/25',
+};
+const evidenceCls = p.evidence_level ? (evidenceBadgeClass[p.evidence_level] ?? evidenceBadgeClass['insufficient_data']) : 'bg-slate-500/[0.1] text-slate-400 border border-slate-500/25';
+const dotColor = p.evidence_level ? (evidenceDotColor[p.evidence_level] ?? 'bg-slate-500') : 'bg-slate-500';
+
+const useCases = peptide.primary_use_cases ?? [];
+
+function miniScoreColor(g: string | null): string {
+  if (!g) return 'border-slate-600 text-slate-400';
+  if (g.startsWith('A')) return 'border-emerald-400/50 text-emerald-400';
+  if (g.startsWith('B')) return 'border-blue-400/50 text-blue-400';
+  if (g.startsWith('C')) return 'border-yellow-400/50 text-yellow-400';
+  if (g.startsWith('D')) return 'border-orange-400/50 text-orange-400';
+  return 'border-red-400/50 text-red-400';
+}
+const miniColor = miniScoreColor(grade);
+---
+
+<a
+  href={`/peptide/${peptide.slug}/`}
+  class="glass-card-interactive block p-5 group"
+>
+  <div class="flex items-start gap-4">
+    <!-- Mini trust score -->
+    <div class="shrink-0">
+      <div class={`w-13 h-13 rounded-full border-2 flex flex-col items-center justify-center bg-[#111827] ${miniColor} relative`}>
+        <div class="absolute inset-0 rounded-full bg-gradient-to-br from-white/[0.04] to-transparent"></div>
+        {peptide.trust_score !== null ? (
+          <span class={`text-sm font-bold leading-none relative z-10 ${miniColor}`} style="font-family: 'IBM Plex Sans', sans-serif;">{peptide.trust_score}</span>
+        ) : (
+          <span class="text-xs text-slate-500 relative z-10">N/A</span>
+        )}
+      </div>
+    </div>
+
+    <div class="flex-1 min-w-0">
+      <p class="font-semibold text-[#e2e8f0] group-hover:text-cyan-400 transition-colors duration-200 text-[15px] leading-snug" style="font-family: 'DM Serif Display', serif;">
+        {peptide.name}
+      </p>
+
+      {p.classification && (
+        <p class="text-xs text-[#64748b] mt-0.5">{p.classification}</p>
+      )}
+
+      <div class="flex flex-wrap gap-1.5 mt-2.5">
+        {evidenceLabel && (
+          <span class={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold ${evidenceCls}`}>
+            <span class={`w-1.5 h-1.5 rounded-full ${dotColor}`}></span>
+            {evidenceLabel}
+          </span>
+        )}
+        {useCases.slice(0, 2).map(uc => (
+          <span class="px-2 py-0.5 bg-white/[0.04] text-[#94a3b8] rounded-full text-xs border border-white/[0.06]">
+            {uc}
+          </span>
+        ))}
+      </div>
+    </div>
+  </div>
+</a>

@@ -1,0 +1,111 @@
+---
+import Base from '../../layouts/Base.astro';
+import VendorCard from '../../components/VendorCard.astro';
+import { getAllVendors } from '../../lib/db';
+import type { Vendor } from '../../lib/types';
+
+const vendors = await getAllVendors() as Vendor[];
+
+const pageTitle = 'Peptide Vendors — Trust Scores & Reviews | CheckPeptides';
+const pageDescription = `Compare ${vendors.length} peptide vendors by trust score, COA availability, and third-party testing. Research-backed vendor ratings.`;
+---
+
+<Base title={pageTitle} description={pageDescription}>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <!-- Header -->
+    <div class="mb-8">
+      <nav aria-label="Breadcrumb" class="mb-4">
+        <ol class="flex items-center gap-1.5 text-sm text-slate-400">
+          <li><a href="/" class="hover:text-teal-400 transition-colors">Home</a></li>
+          <li><svg class="w-3.5 h-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg></li>
+          <li><span class="text-slate-200 font-medium">Vendors</span></li>
+        </ol>
+      </nav>
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-100 mb-3">Peptide Vendors</h1>
+      <p class="text-slate-400 text-lg">
+        {vendors.length} vendors ranked by trust score. Ratings based on COA availability, third-party testing, community reputation, and compliance history.
+      </p>
+    </div>
+
+    <!-- Score legend -->
+    <div class="flex flex-wrap gap-3 mb-6 text-xs">
+      {[
+        { range: '80–100', label: 'Excellent', color: 'bg-emerald-900/40 text-emerald-300 border-emerald-700' },
+        { range: '60–79', label: 'Good', color: 'bg-blue-900/40 text-blue-300 border-blue-700' },
+        { range: '40–59', label: 'Caution', color: 'bg-yellow-900/40 text-yellow-300 border-yellow-700' },
+        { range: '0–39', label: 'Poor', color: 'bg-red-900/40 text-red-300 border-red-700' },
+      ].map(({ range, label, color }) => (
+        <span class={`px-2.5 py-1 rounded-full border ${color}`}>{label}: {range}</span>
+      ))}
+    </div>
+
+    <!-- Vendors table -->
+    {vendors.length > 0 ? (
+      <div class="overflow-x-auto rounded-xl border border-slate-700">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-slate-800 border-b border-slate-700">
+              <th class="text-left px-4 py-3 text-slate-400 font-medium">Vendor</th>
+              <th class="text-center px-4 py-3 text-slate-400 font-medium hidden sm:table-cell">Trust Score</th>
+              <th class="text-center px-4 py-3 text-slate-400 font-medium hidden md:table-cell">COA</th>
+              <th class="text-center px-4 py-3 text-slate-400 font-medium hidden md:table-cell">3rd Party</th>
+              <th class="text-center px-4 py-3 text-slate-400 font-medium hidden lg:table-cell">Reddit</th>
+              <th class="text-right px-4 py-3 text-slate-400 font-medium"></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-700/50">
+            {vendors.map((vendor, i) => {
+              const v = vendor as any;
+              const score = vendor.trust_score ?? null;
+              const scoreCls = score === null ? 'text-slate-400' : score >= 80 ? 'text-emerald-400' : score >= 60 ? 'text-blue-400' : score >= 40 ? 'text-yellow-400' : 'text-red-400';
+              return (
+                <tr class="bg-slate-800/50 hover:bg-slate-800 transition-colors">
+                  <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
+                      <span class="text-slate-500 text-xs w-5">{i + 1}</span>
+                      <a href={`/vendor/${vendor.slug}/`} class="font-medium text-slate-100 hover:text-teal-400 transition-colors">{vendor.name}</a>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3 text-center hidden sm:table-cell">
+                    <span class={`font-bold text-lg ${scoreCls}`}>{score ?? '—'}</span>
+                    {v.trust_grade && <span class="ml-1 text-xs text-slate-500">{v.trust_grade}</span>}
+                  </td>
+                  <td class="px-4 py-3 text-center hidden md:table-cell">
+                    {vendor.coa_available
+                      ? <span class="text-teal-400">✓</span>
+                      : <span class="text-slate-600">—</span>}
+                  </td>
+                  <td class="px-4 py-3 text-center hidden md:table-cell">
+                    {vendor.third_party_tested
+                      ? <span class="text-blue-400">✓</span>
+                      : <span class="text-slate-600">—</span>}
+                  </td>
+                  <td class="px-4 py-3 text-center hidden lg:table-cell">
+                    {vendor.reddit_mentions !== null && vendor.reddit_mentions > 0
+                      ? <span class="text-slate-400">{vendor.reddit_mentions}</span>
+                      : <span class="text-slate-600">—</span>}
+                  </td>
+                  <td class="px-4 py-3 text-right">
+                    <a href={`/vendor/${vendor.slug}/`} class="text-teal-400 hover:text-teal-300 transition-colors text-xs">View →</a>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <div class="bg-slate-800 border border-slate-700 rounded-xl p-12 text-center">
+        <p class="text-slate-400">No vendor data available yet.</p>
+      </div>
+    )}
+
+    <!-- Methodology note -->
+    <div class="mt-8 bg-slate-800/50 border border-slate-700/50 rounded-xl p-5">
+      <p class="text-sm text-slate-500 leading-relaxed">
+        <strong class="text-slate-400">Scoring methodology:</strong> Trust scores factor in COA availability, third-party testing, community sentiment (Reddit/Trustpilot/BBB), transparency practices, and compliance history. Higher scores indicate better verification practices — not endorsement.
+        <a href="/about/" class="text-teal-400 hover:text-teal-300 transition-colors ml-1">Learn more →</a>
+      </p>
+    </div>
+  </div>
+</Base>

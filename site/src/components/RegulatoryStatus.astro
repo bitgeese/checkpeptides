@@ -1,0 +1,46 @@
+---
+interface Props {
+  status: string;
+  isCategory2: boolean;
+}
+
+const { status, isCategory2 } = Astro.props;
+
+type StatusConfig = { bg: string; text: string; label: string; dot: string };
+
+const configs: Record<string, StatusConfig> = {
+  approved: {
+    bg: 'bg-emerald-500/[0.12] border border-emerald-500/30',
+    text: 'text-emerald-300',
+    label: 'FDA Approved',
+    dot: 'bg-emerald-400',
+  },
+  investigational: {
+    bg: 'bg-blue-500/[0.12] border border-blue-500/30',
+    text: 'text-blue-300',
+    label: 'Investigational',
+    dot: 'bg-blue-400',
+  },
+  category_2_restricted: {
+    bg: 'bg-red-500/[0.12] border border-red-500/30',
+    text: 'text-red-300',
+    label: 'Category 2 Restricted',
+    dot: 'bg-red-400',
+  },
+  unregulated: {
+    bg: 'bg-slate-500/[0.12] border border-slate-500/30',
+    text: 'text-slate-400',
+    label: 'Research Chemical',
+    dot: 'bg-slate-500',
+  },
+};
+
+// Prefer category_2_restricted if the flag is set and status not already set
+const effectiveStatus = isCategory2 && status !== 'approved' ? 'category_2_restricted' : status;
+const c = configs[effectiveStatus] ?? configs['unregulated'];
+---
+
+<span class={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold tracking-wide ${c.bg} ${c.text}`}>
+  <span class={`w-1.5 h-1.5 rounded-full ${c.dot}`} aria-hidden="true"></span>
+  {c.label}
+</span>

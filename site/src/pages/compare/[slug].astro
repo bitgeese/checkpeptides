@@ -1,0 +1,208 @@
+---
+import Base from '../../layouts/Base.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import TrustScore from '../../components/TrustScore.astro';
+import { getAllComparisons, getComparisonBySlug, getPeptideBySlug } from '../../lib/db';
+import type { Comparison, Peptide } from '../../lib/types';
+
+export async function getStaticPaths() {
+  const comparisons = await getAllComparisons() as Comparison[];
+  return comparisons.map(c => ({ params: { slug: c.slug } }));
+}
+
+const { slug } = Astro.params;
+const comparison = await getComparisonBySlug(slug!) as Comparison;
+if (!comparison) return Astro.redirect('/404');
+
+const [peptideA, peptideB] = await Promise.all([
+  getPeptideBySlug(comparison.peptide_a_slug ?? '') as Promise<Peptide>,
+  getPeptideBySlug(comparison.peptide_b_slug ?? '') as Promise<Peptide>,
+]);
+
+const nameA = comparison.peptide_a_name ?? peptideA?.name ?? 'Peptide A';
+const nameB = comparison.peptide_b_name ?? peptideB?.name ?? 'Peptide B';
+
+const breadcrumbItems = [
+  { label: 'Home', href: '/' },
+  { label: 'Peptides', href: '/peptides/' },
+  { label: `${nameA} vs ${nameB}`, href: `/compare/${comparison.slug}/` },
+];
+
+const criteria = comparison.criteria as Record<string, any> | null;
+
+const evidenceLevelMap: Record<string, string> = {
+  fda_approved: 'FDA Approved',
+  strong_clinical_evidence: 'Strong Evidence',
+  emerging_research: 'Emerging Research',
+  preclinical_only: 'Preclinical Only',
+  insufficient_data: 'Insufficient Data',
+};
+
+function evBadgeCls(level: string | null): string {
+  const map: Record<string, string> = {
+    fda_approved: 'bg-emerald-900/60 text-emerald-300 border-emerald-700',
+    strong_clinical_evidence: 'bg-blue-900/60 text-blue-300 border-blue-700',
+    emerging_research: 'bg-yellow-900/60 text-yellow-300 border-yellow-700',
+    preclinical_only: 'bg-orange-900/60 text-orange-300 border-orange-700',
+    insufficient_data: 'bg-slate-700/60 text-slate-400 border-slate-600',
+  };
+  return `border ${map[level ?? 'insufficient_data'] ?? map['insufficient_data']}`;
+}
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Article',
+      headline: `${nameA} vs ${nameB} — Peptide Comparison`,
+      description: comparison.summary ?? `Side-by-side comparison of ${nameA} and ${nameB}: trust scores, evidence levels, research data, and safety profiles.`,
+    },
+    {
+      '@type': 'ItemList',
+      name: `${nameA} vs ${nameB} Comparison`,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: nameA, url: new URL(`/peptide/${comparison.peptide_a_slug}/`, Astro.site).toString() },
+        { '@type': 'ListItem', position: 2, name: nameB, url: new URL(`/peptide/${comparison.peptide_b_slug}/`, Astro.site).toString() },
+      ],
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: breadcrumbItems.map((item, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: item.label,
+        item: new URL(item.href, Astro.site).toString(),
+      })),
+    },
+  ],
+};
+
+const pageTitle = `${nameA} vs ${nameB} — Peptide Comparison | CheckPeptides`;
+const pageDescription = comparison.summary
+  ? `${comparison.summary.slice(0, 150)}`
+  : `Compare ${nameA} and ${nameB}: trust scores, evidence levels, clinical trials, and safety data. Side-by-side research comparison.`;
+---
+
+<Base title={pageTitle} description={pageDescription} schema={schema}>
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <Breadcrumb items={breadcrumbItems} />
+
+    <div class="mb-8 text-center">
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-100 mb-2">
+        {nameA} <span class="text-slate-500">vs</span> {nameB}
+      </h1>
+      <p class="text-slate-400">Side-by-side research comparison</p>
+    </div>
+
+    <!-- Side-by-side scores -->
+    <div class="grid grid-cols-2 gap-4 mb-8">
+      {[
+        { name: nameA, peptide: peptideA, slug: comparison.peptide_a_slug },
+        { name: nameB, peptide: peptideB, slug: comparison.peptide_b_slug },
+      ].map(({ name, peptide, slug: pSlug }) => {
+        const p = peptide as any;
+        const grade = p?.trust_grade ?? peptide?.trust_label ?? null;
+        const ev = p?.evidence_level ?? null;
+        return (
+          <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 text-center">
+            <a href={`/peptide/${pSlug}/`} class="font-bold text-lg text-slate-100 hover:text-teal-400 transition-colors block mb-4">{name}</a>
+            <div class="flex justify-center mb-4">
+              <TrustScore score={peptide?.trust_score ?? null} grade={grade} />
+            </div>
+            {ev && (
+              <span class={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${evBadgeCls(ev)}`}>
+                {evidenceLevelMap[ev] ?? ev}
+              </span>
+            )}
+            {comparison.winner === name && (
+              <div class="mt-3">
+                <span class="inline-flex items-center gap-1 px-3 py-1 bg-teal-900/50 text-teal-300 border border-teal-600 rounded-full text-sm font-medium">
+                  <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                  </svg>
+                  Winner
+                </span>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+
+    <!-- Detailed comparison table -->
+    {(peptideA || peptideB) && (
+      <div class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden mb-8">
+        <div class="px-6 py-4 border-b border-slate-700">
+          <h2 class="text-lg font-semibold text-slate-100">Data Comparison</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="bg-slate-700/30 border-b border-slate-700">
+                <th class="text-left px-4 py-3 text-slate-400 font-medium w-1/3">Metric</th>
+                <th class="text-center px-4 py-3 text-slate-400 font-medium">{nameA}</th>
+                <th class="text-center px-4 py-3 text-slate-400 font-medium">{nameB}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-700/50">
+              {[
+                { label: 'Trust Score', a: peptideA?.trust_score ?? '—', b: peptideB?.trust_score ?? '—' },
+                { label: 'FDA Status', a: peptideA?.fda_status ?? 'Unknown', b: peptideB?.fda_status ?? 'Unknown' },
+                { label: 'Legal Status', a: peptideA?.legal_status ?? 'Unknown', b: peptideB?.legal_status ?? 'Unknown' },
+                { label: 'Half Life', a: peptideA?.half_life ?? '—', b: peptideB?.half_life ?? '—' },
+              ].map(({ label, a, b }) => (
+                <tr class="hover:bg-slate-800/60 transition-colors">
+                  <td class="px-4 py-3 text-slate-400">{label}</td>
+                  <td class="px-4 py-3 text-center text-slate-200">{a}</td>
+                  <td class="px-4 py-3 text-center text-slate-200">{b}</td>
+                </tr>
+              ))}
+              {criteria && Object.entries(criteria).map(([key, val]) => {
+                const valA = (val as any)?.a ?? (val as any)?.[comparison.peptide_a_slug ?? ''] ?? '—';
+                const valB = (val as any)?.b ?? (val as any)?.[comparison.peptide_b_slug ?? ''] ?? '—';
+                return (
+                  <tr class="hover:bg-slate-800/60 transition-colors">
+                    <td class="px-4 py-3 text-slate-400 capitalize">{key.replace(/_/g, ' ')}</td>
+                    <td class="px-4 py-3 text-center text-slate-200">{String(valA)}</td>
+                    <td class="px-4 py-3 text-center text-slate-200">{String(valB)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )}
+
+    <!-- Summary / LLM text -->
+    {comparison.summary && (
+      <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 mb-6">
+        <h2 class="text-lg font-semibold text-slate-100 mb-3">Analysis</h2>
+        <p class="text-slate-300 leading-relaxed">{comparison.summary}</p>
+      </div>
+    )}
+
+    <!-- Links to profiles -->
+    <div class="grid grid-cols-2 gap-4 mb-8">
+      {[
+        { name: nameA, slug: comparison.peptide_a_slug },
+        { name: nameB, slug: comparison.peptide_b_slug },
+      ].map(({ name, slug: pSlug }) => (
+        <a
+          href={`/peptide/${pSlug}/`}
+          class="bg-slate-800 border border-slate-700 hover:border-teal-600 rounded-xl p-4 text-center transition-colors group"
+        >
+          <p class="font-semibold text-slate-100 group-hover:text-teal-400 transition-colors mb-1">{name}</p>
+          <p class="text-xs text-teal-400">Full profile →</p>
+        </a>
+      ))}
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="bg-slate-800/50 border border-slate-700/50 rounded-xl p-5">
+      <p class="text-xs text-slate-500 leading-relaxed">
+        <strong class="text-slate-400">Disclaimer:</strong> Comparisons are based on publicly available research data. Not medical advice. Consult a licensed healthcare provider before use.
+      </p>
+    </div>
+  </div>
+</Base>

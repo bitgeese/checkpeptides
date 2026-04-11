@@ -1,0 +1,60 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getAllComparisons } from '../../lib/db';
+import type { Comparison } from '../../lib/types';
+
+const comparisons = await getAllComparisons() as Comparison[];
+
+const pageTitle = 'Peptide Comparisons — Side-by-Side Research | CheckPeptides';
+const pageDescription = `Compare ${comparisons.length} peptide pairs side-by-side. Trust scores, evidence levels, clinical trial data, and safety profiles.`;
+---
+
+<Base title={pageTitle} description={pageDescription}>
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <!-- Header -->
+    <div class="mb-8">
+      <nav aria-label="Breadcrumb" class="mb-4">
+        <ol class="flex items-center gap-1.5 text-sm text-slate-400">
+          <li><a href="/" class="hover:text-teal-400 transition-colors">Home</a></li>
+          <li><svg class="w-3.5 h-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg></li>
+          <li><span class="text-slate-200 font-medium">Compare</span></li>
+        </ol>
+      </nav>
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-100 mb-3">Peptide Comparisons</h1>
+      <p class="text-slate-400 text-lg">
+        {comparisons.length} side-by-side comparison{comparisons.length !== 1 ? 's' : ''}. Trust scores, evidence levels, and research data for each pair.
+      </p>
+    </div>
+
+    {comparisons.length > 0 ? (
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {comparisons.map(c => {
+          const nameA = c.peptide_a_name ?? 'Peptide A';
+          const nameB = c.peptide_b_name ?? 'Peptide B';
+          return (
+            <a
+              href={`/compare/${c.slug}/`}
+              class="group bg-slate-800 border border-slate-700 hover:border-teal-600 rounded-xl p-5 transition-colors"
+            >
+              <div class="flex items-center gap-2 mb-3">
+                <span class="font-semibold text-slate-100 group-hover:text-teal-400 transition-colors text-sm">{nameA}</span>
+                <span class="text-slate-500 text-xs">vs</span>
+                <span class="font-semibold text-slate-100 group-hover:text-teal-400 transition-colors text-sm">{nameB}</span>
+              </div>
+              {c.summary && (
+                <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">{c.summary}</p>
+              )}
+              {c.winner && (
+                <p class="text-xs text-teal-400 mt-2 font-medium">Winner: {c.winner}</p>
+              )}
+            </a>
+          );
+        })}
+      </div>
+    ) : (
+      <div class="bg-slate-800 border border-slate-700 rounded-xl p-12 text-center">
+        <p class="text-slate-400">No comparisons available yet.</p>
+      </div>
+    )}
+  </div>
+</Base>

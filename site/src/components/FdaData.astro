@@ -1,0 +1,95 @@
+---
+import type { FdaEvent, Peptide } from '../lib/types';
+
+interface Props {
+  fdaEvents: FdaEvent | null;
+  peptide: Peptide;
+}
+
+const { fdaEvents, peptide } = Astro.props;
+
+const isApproved = peptide.fda_status?.toLowerCase().includes('approved') ?? false;
+const p = peptide as any;
+const isCategory2 = p.is_category_2 ?? false;
+---
+
+<section class="glass-card p-6 sm:p-8">
+  <h2 class="text-lg text-white mb-5" style="font-family: 'DM Serif Display', serif;">FDA Data</h2>
+
+  {isApproved && fdaEvents ? (
+    <div class="space-y-5">
+      <!-- AE counts -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white/[0.03] rounded-xl p-4 text-center border border-white/[0.04]">
+          <p class="text-2xl font-bold text-[#e2e8f0] tabular-nums" style="font-family: 'IBM Plex Sans', sans-serif;">{fdaEvents.total_reports ?? 0}</p>
+          <p class="text-[10px] text-[#64748b] mt-1 uppercase tracking-wider">Total Reports</p>
+        </div>
+        <div class="bg-orange-500/[0.05] rounded-xl p-4 text-center border border-orange-500/10">
+          <p class="text-2xl font-bold text-orange-400 tabular-nums" style="font-family: 'IBM Plex Sans', sans-serif;">{fdaEvents.serious_reports ?? 0}</p>
+          <p class="text-[10px] text-[#64748b] mt-1 uppercase tracking-wider">Serious</p>
+        </div>
+        <div class="bg-red-500/[0.05] rounded-xl p-4 text-center border border-red-500/10">
+          <p class="text-2xl font-bold text-red-400 tabular-nums" style="font-family: 'IBM Plex Sans', sans-serif;">{fdaEvents.death_reports ?? 0}</p>
+          <p class="text-[10px] text-[#64748b] mt-1 uppercase tracking-wider">Deaths</p>
+        </div>
+        <div class="bg-yellow-500/[0.05] rounded-xl p-4 text-center border border-yellow-500/10">
+          <p class="text-2xl font-bold text-yellow-400 tabular-nums" style="font-family: 'IBM Plex Sans', sans-serif;">{fdaEvents.hospitalization_reports ?? 0}</p>
+          <p class="text-[10px] text-[#64748b] mt-1 uppercase tracking-wider">Hospitalizations</p>
+        </div>
+      </div>
+
+      <!-- Top reactions -->
+      {fdaEvents.most_common_reactions && fdaEvents.most_common_reactions.length > 0 && (
+        <div>
+          <p class="text-[10px] font-semibold text-[#64748b] uppercase tracking-widest mb-3">Most Common Reactions</p>
+          <div class="flex flex-wrap gap-2">
+            {fdaEvents.most_common_reactions.map(reaction => (
+              <span class="px-3 py-1 bg-white/[0.04] text-[#94a3b8] rounded-full text-xs border border-white/[0.06]">
+                {reaction}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <!-- FDA label link -->
+      {p.fda_label_url && (
+        <a
+          href={p.fda_label_url}
+          target="_blank"
+          rel="noopener"
+          class="inline-flex items-center gap-1.5 text-sm text-cyan-400 hover:text-cyan-300 transition-colors duration-200"
+        >
+          View FDA Drug Label &nearr;
+        </a>
+      )}
+
+      {fdaEvents.data_year && (
+        <p class="text-xs text-[#475569]">Data year: {fdaEvents.data_year}</p>
+      )}
+    </div>
+  ) : (
+    <div class={`rounded-xl border p-5 ${isCategory2 ? 'bg-red-500/[0.06] border-red-500/20' : 'bg-white/[0.02] border-white/[0.06]'}`}>
+      <div class="flex items-start gap-3">
+        <div class={`mt-0.5 shrink-0 ${isCategory2 ? 'text-red-400' : 'text-[#475569]'}`}>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <p class={`text-sm font-semibold mb-1 ${isCategory2 ? 'text-red-300' : 'text-[#e2e8f0]'}`}>
+            Not FDA-Approved
+          </p>
+          <p class="text-sm text-[#94a3b8] leading-relaxed">
+            {peptide.name} has not been evaluated by the FDA for safety or efficacy. It is not approved for human therapeutic use in the United States.
+          </p>
+          {isCategory2 && (
+            <p class="text-sm text-red-400 mt-2 leading-relaxed">
+              This peptide is classified as FDA Category 2 — it is prohibited from use in compounding pharmacies effective 2024. Obtaining it requires unregulated sources.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  )}
+</section>

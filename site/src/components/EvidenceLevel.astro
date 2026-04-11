@@ -1,0 +1,47 @@
+---
+interface Props {
+  level: string;
+}
+
+const { level } = Astro.props;
+
+const config: Record<string, { bg: string; text: string; label: string; dot: string }> = {
+  fda_approved: {
+    bg: 'bg-emerald-500/[0.12] border border-emerald-500/30',
+    text: 'text-emerald-300',
+    label: 'FDA Approved',
+    dot: 'bg-emerald-400',
+  },
+  strong_clinical_evidence: {
+    bg: 'bg-blue-500/[0.12] border border-blue-500/30',
+    text: 'text-blue-300',
+    label: 'Strong Clinical Evidence',
+    dot: 'bg-blue-400',
+  },
+  emerging_research: {
+    bg: 'bg-yellow-500/[0.12] border border-yellow-500/30',
+    text: 'text-yellow-300',
+    label: 'Emerging Research',
+    dot: 'bg-yellow-400',
+  },
+  preclinical_only: {
+    bg: 'bg-orange-500/[0.12] border border-orange-500/30',
+    text: 'text-orange-300',
+    label: 'Preclinical Only',
+    dot: 'bg-orange-400',
+  },
+  insufficient_data: {
+    bg: 'bg-slate-500/[0.12] border border-slate-500/30',
+    text: 'text-slate-400',
+    label: 'Insufficient Data',
+    dot: 'bg-slate-500',
+  },
+};
+
+const c = config[level] ?? config['insufficient_data'];
+---
+
+<span class={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold tracking-wide ${c.bg} ${c.text}`}>
+  <span class={`w-1.5 h-1.5 rounded-full ${c.dot}`} aria-hidden="true"></span>
+  {c.label}
+</span>

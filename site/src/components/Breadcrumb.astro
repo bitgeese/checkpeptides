@@ -1,0 +1,46 @@
+---
+interface BreadcrumbItem {
+  label: string;
+  href: string;
+}
+
+interface Props {
+  items: BreadcrumbItem[];
+}
+
+const { items } = Astro.props;
+
+const schemaItems = items.map((item, i) => ({
+  '@type': 'ListItem',
+  position: i + 1,
+  name: item.label,
+  item: new URL(item.href, Astro.site).toString(),
+}));
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: schemaItems,
+};
+---
+
+<nav aria-label="Breadcrumb" class="mb-6">
+  <ol class="flex flex-wrap items-center gap-2 text-sm text-[#64748b]">
+    {items.map((item, i) => (
+      <li class="flex items-center gap-2">
+        {i > 0 && (
+          <svg class="w-3 h-3 shrink-0 text-[#334155]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          </svg>
+        )}
+        {i < items.length - 1 ? (
+          <a href={item.href} class="hover:text-cyan-400 transition-colors duration-200">{item.label}</a>
+        ) : (
+          <span class="text-[#94a3b8] font-medium">{item.label}</span>
+        )}
+      </li>
+    ))}
+  </ol>
+</nav>
+
+<script type="application/ld+json" set:html={JSON.stringify(schema)} />

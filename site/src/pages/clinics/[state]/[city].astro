@@ -1,0 +1,107 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Breadcrumb from '../../../components/Breadcrumb.astro';
+import ClinicCard from '../../../components/ClinicCard.astro';
+import { getAllStates, getStateBySlug, getCitiesByState, getCityBySlug, getClinicsByCity } from '../../../lib/db';
+import type { State, City, Clinic } from '../../../lib/types';
+
+export async function getStaticPaths() {
+  const states = await getAllStates() as State[];
+  const paths = [];
+  for (const state of states) {
+    const cities = await getCitiesByState(state.id) as City[];
+    for (const city of cities) {
+      paths.push({ params: { state: state.slug, city: city.slug } });
+    }
+  }
+  return paths;
+}
+
+const { state: stateSlug, city: citySlug } = Astro.params;
+const state = await getStateBySlug(stateSlug!) as State;
+const city = await getCityBySlug(citySlug!) as City;
+if (!state || !city) return Astro.redirect('/404');
+
+const clinics = await getClinicsByCity(city.id) as Clinic[];
+// Sort by rating desc
+clinics.sort((a, b) => (b.google_rating ?? 0) - (a.google_rating ?? 0));
+
+const breadcrumbItems = [
+  { label: 'Home', href: '/' },
+  { label: 'Clinics', href: '/clinics/' },
+  { label: state.name, href: `/clinics/${state.slug}/` },
+  { label: city.name, href: `/clinics/${state.slug}/${city.slug}/` },
+];
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'ItemList',
+      name: `Peptide Therapy Clinics in ${city.name}, ${state.abbreviation}`,
+      itemListElement: clinics.map((c, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: c.name,
+        url: new URL(`/clinic/${c.slug}/`, Astro.site).toString(),
+      })),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: breadcrumbItems.map((item, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: item.label,
+        item: new URL(item.href, Astro.site).toString(),
+      })),
+    },
+  ],
+};
+
+const pageTitle = `Peptide Therapy Clinics in ${city.name}, ${state.abbreviation} | CheckPeptides`;
+const pageDescription = `Find ${clinics.length} peptide therapy clinic${clinics.length !== 1 ? 's' : ''} in ${city.name}, ${state.name}. Compare ratings, services, and contact info.`;
+---
+
+<Base title={pageTitle} description={pageDescription} schema={schema}>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <Breadcrumb items={breadcrumbItems} />
+
+    <div class="mb-8">
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-100 mb-3">
+        Peptide Therapy Clinics in {city.name}, {state.abbreviation}
+      </h1>
+      <p class="text-slate-400 text-lg">
+        {clinics.length} clinic{clinics.length !== 1 ? 's' : ''} listed in {city.name}. Sorted by Google rating.
+      </p>
+    </div>
+
+    <!-- City intro -->
+    <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 mb-8">
+      <h2 class="text-lg font-semibold text-slate-100 mb-2">Peptide Therapy in {city.name}</h2>
+      <p class="text-slate-400 leading-relaxed">
+        Looking for peptide therapy in {city.name}, {state.name}? Our directory lists {clinics.length} clinic{clinics.length !== 1 ? 's' : ''} offering peptide treatments. These providers specialize in hormone optimization, tissue repair, cognitive enhancement, and longevity protocols. Compare ratings and services to find the right provider for your needs.
+      </p>
+    </div>
+
+    <!-- Clinics grid -->
+    {clinics.length > 0 ? (
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {clinics.map(clinic => <ClinicCard clinic={clinic} />)}
+      </div>
+    ) : (
+      <div class="bg-slate-800 border border-slate-700 rounded-xl p-12 text-center">
+        <p class="text-slate-400">No clinics found in {city.name} yet.</p>
+      </div>
+    )}
+
+    <!-- Navigation -->
+    <div class="mt-10 pt-6 border-t border-slate-700 flex items-center justify-between">
+      <a href={`/clinics/${state.slug}/`} class="text-teal-400 hover:text-teal-300 transition-colors text-sm">
+        ← All cities in {state.name}
+      </a>
+      <a href="/clinics/" class="text-slate-400 hover:text-teal-400 transition-colors text-sm">
+        Browse all states
+      </a>
+    </div>
+  </div>
+</Base>

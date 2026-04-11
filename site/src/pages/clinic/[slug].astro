@@ -1,0 +1,260 @@
+---
+import Base from '../../layouts/Base.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import ClinicCard from '../../components/ClinicCard.astro';
+import { getAllClinics, getClinicBySlug, getClinicsByCity } from '../../lib/db';
+import type { Clinic } from '../../lib/types';
+
+export async function getStaticPaths() {
+  const clinics = await getAllClinics();
+  return clinics.map(c => ({ params: { slug: c.slug } }));
+}
+
+const { slug } = Astro.params;
+const clinic = await getClinicBySlug(slug!) as Clinic;
+if (!clinic) return Astro.redirect('/404');
+
+const c = clinic as any;
+const rating = clinic.google_rating ?? 0;
+const reviewCount = clinic.google_review_count ?? 0;
+const services = clinic.services ?? clinic.peptides_offered ?? [];
+const npi = c.npi ?? null;
+const pricingMin = c.pricing_min ?? null;
+const pricingMax = c.pricing_max ?? null;
+const hours = typeof c.hours === 'object' && c.hours ? c.hours as Record<string, string> : {};
+
+// Nearby clinics in same city
+const nearbyClinics = clinic.city_id
+  ? (await getClinicsByCity(clinic.city_id) as Clinic[]).filter(nc => nc.slug !== clinic.slug).slice(0, 4)
+  : [];
+
+// Breadcrumbs
+const breadcrumbItems = [
+  { label: 'Home', href: '/' },
+  { label: 'Clinics', href: '/clinics/' },
+  ...(clinic.state_name && clinic.state_slug ? [{ label: clinic.state_name, href: `/clinics/${clinic.state_slug}/` }] : []),
+  ...(clinic.city_name && clinic.city_slug ? [{ label: clinic.city_name, href: `/clinics/${clinic.state_slug}/${clinic.city_slug}/` }] : []),
+  { label: clinic.name, href: `/clinic/${clinic.slug}/` },
+];
+
+// Stars helper
+function renderStars(r: number): string {
+  return [1, 2, 3, 4, 5].map(i => i <= Math.round(r) ? '★' : '☆').join('');
+}
+
+// Opening hours for schema
+const dayMap: Record<string, string> = {
+  monday: 'Monday', tuesday: 'Tuesday', wednesday: 'Wednesday',
+  thursday: 'Thursday', friday: 'Friday', saturday: 'Saturday', sunday: 'Sunday',
+};
+const openingHoursSpec = Object.entries(hours)
+  .filter(([day]) => dayMap[day.toLowerCase()])
+  .map(([day, time]) => {
+    const parts = (time as string).split('-').map((t: string) => t.trim());
+    return {
+      '@type': 'OpeningHoursSpecification',
+      dayOfWeek: dayMap[day.toLowerCase()],
+      opens: parts[0] ?? '',
+      closes: parts[1] ?? '',
+    };
+  });
+
+const localBusinessSchema = {
+  '@context': 'https://schema.org',
+  '@type': ['MedicalBusiness', 'LocalBusiness'],
+  name: clinic.name,
+  ...(clinic.address && {
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: clinic.address,
+      ...(clinic.city_name && { addressLocality: clinic.city_name }),
+      ...(clinic.state_abbreviation && { addressRegion: clinic.state_abbreviation }),
+    },
+  }),
+  ...(clinic.phone && { telephone: clinic.phone }),
+  ...(clinic.website && { url: clinic.website }),
+  ...(rating > 0 && {
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: rating,
+      reviewCount: reviewCount,
+    },
+  }),
+  ...(openingHoursSpec.length > 0 && { openingHoursSpecification: openingHoursSpec }),
+};
+
+const breadcrumbSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: breadcrumbItems.map((item, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    name: item.label,
+    item: new URL(item.href, Astro.site).toString(),
+  })),
+};
+
+const schema = { '@context': 'https://schema.org', '@graph': [localBusinessSchema, breadcrumbSchema] };
+
+const cityState = [clinic.city_name, clinic.state_abbreviation].filter(Boolean).join(', ');
+const pageTitle = `${clinic.name}${cityState ? ` — ${cityState}` : ''} — Peptide Therapy Clinic | CheckPeptides`;
+const pageDescription = `${clinic.name} in ${cityState || 'the US'}. ${rating > 0 ? `Rated ${rating}/5 from ${reviewCount} reviews.` : ''} Peptide therapy clinic directory on CheckPeptides.`;
+---
+
+<Base title={pageTitle} description={pageDescription} schema={schema}>
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <Breadcrumb items={breadcrumbItems} />
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- Main content -->
+      <div class="lg:col-span-2 space-y-6">
+        <!-- Header -->
+        <div>
+          <div class="flex items-start gap-3 mb-3">
+            <h1 class="text-2xl sm:text-3xl font-bold text-slate-100 leading-tight">{clinic.name}</h1>
+            {clinic.verified && (
+              <span class="shrink-0 mt-1 inline-flex items-center gap-1 px-2.5 py-1 bg-teal-900/50 text-teal-300 border border-teal-700 rounded-full text-sm font-medium">
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                </svg>
+                Verified
+              </span>
+            )}
+          </div>
+
+          {rating > 0 && (
+            <div class="flex items-center gap-2 mb-3">
+              <span class="text-yellow-400 text-xl tracking-tight">{renderStars(rating)}</span>
+              <span class="text-slate-200 font-semibold">{Number(rating).toFixed(1)}</span>
+              <span class="text-slate-500 text-sm">({reviewCount.toLocaleString()} reviews)</span>
+            </div>
+          )}
+
+          {cityState && (
+            <p class="text-slate-400 text-sm flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+              </svg>
+              {cityState}
+            </p>
+          )}
+        </div>
+
+        <!-- Description -->
+        {clinic.description && (
+          <div class="bg-slate-800 border border-slate-700 rounded-xl p-6">
+            <h2 class="text-lg font-semibold text-slate-100 mb-3">About This Clinic</h2>
+            <p class="text-slate-300 leading-relaxed">{clinic.description}</p>
+          </div>
+        )}
+
+        <!-- Services -->
+        {services.length > 0 && (
+          <div class="bg-slate-800 border border-slate-700 rounded-xl p-6">
+            <h2 class="text-lg font-semibold text-slate-100 mb-4">Services & Peptides Offered</h2>
+            <div class="flex flex-wrap gap-2">
+              {services.map(s => (
+                <span class="px-3 py-1 bg-slate-700 text-slate-300 rounded-full text-sm border border-slate-600">{s}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <!-- Hours -->
+        {Object.keys(hours).length > 0 && (
+          <div class="bg-slate-800 border border-slate-700 rounded-xl p-6">
+            <h2 class="text-lg font-semibold text-slate-100 mb-4">Hours</h2>
+            <dl class="space-y-2">
+              {Object.entries(hours).map(([day, time]) => (
+                <div class="flex justify-between text-sm">
+                  <dt class="text-slate-400 capitalize">{day}</dt>
+                  <dd class="text-slate-200 font-medium">{time as string}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+
+        <!-- Nearby clinics -->
+        {nearbyClinics.length > 0 && (
+          <div>
+            <h2 class="text-lg font-semibold text-slate-100 mb-4">
+              Other Clinics in {clinic.city_name}
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {nearbyClinics.map(nc => <ClinicCard clinic={nc} />)}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <!-- Sidebar -->
+      <div class="space-y-4">
+        <!-- Contact card -->
+        <div class="bg-slate-800 border border-slate-700 rounded-xl p-5">
+          <h2 class="text-base font-semibold text-slate-100 mb-4">Contact & Info</h2>
+          <dl class="space-y-3 text-sm">
+            {clinic.address && (
+              <div>
+                <dt class="text-slate-500 text-xs uppercase tracking-wide mb-1">Address</dt>
+                <dd class="text-slate-300">{clinic.address}</dd>
+              </div>
+            )}
+            {clinic.phone && (
+              <div>
+                <dt class="text-slate-500 text-xs uppercase tracking-wide mb-1">Phone</dt>
+                <dd><a href={`tel:${clinic.phone}`} class="text-teal-400 hover:text-teal-300 transition-colors">{clinic.phone}</a></dd>
+              </div>
+            )}
+            {clinic.website && (
+              <div>
+                <dt class="text-slate-500 text-xs uppercase tracking-wide mb-1">Website</dt>
+                <dd>
+                  <a href={clinic.website} target="_blank" rel="noopener noreferrer" class="text-teal-400 hover:text-teal-300 transition-colors break-all">
+                    {new URL(clinic.website).hostname.replace(/^www\./, '')}
+                  </a>
+                </dd>
+              </div>
+            )}
+            {npi && (
+              <div>
+                <dt class="text-slate-500 text-xs uppercase tracking-wide mb-1">NPI</dt>
+                <dd class="text-slate-300 font-mono text-xs bg-slate-700 px-2 py-1 rounded inline-block">{npi}</dd>
+              </div>
+            )}
+            {(pricingMin !== null || pricingMax !== null) && (
+              <div>
+                <dt class="text-slate-500 text-xs uppercase tracking-wide mb-1">Pricing</dt>
+                <dd class="text-slate-300">
+                  {pricingMin !== null && pricingMax !== null
+                    ? `$${pricingMin} – $${pricingMax}`
+                    : pricingMin !== null
+                    ? `From $${pricingMin}`
+                    : `Up to $${pricingMax}`}
+                </dd>
+              </div>
+            )}
+          </dl>
+
+          {clinic.website && (
+            <a
+              href={clinic.website}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-4 block w-full text-center py-2.5 px-4 bg-teal-600 hover:bg-teal-500 text-white font-semibold rounded-lg transition-colors text-sm"
+            >
+              Visit Website →
+            </a>
+          )}
+        </div>
+
+        <!-- Disclaimer -->
+        <div class="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+          <p class="text-xs text-slate-500 leading-relaxed">
+            Clinic listings are informational only. Verify credentials independently before booking any treatment.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</Base>

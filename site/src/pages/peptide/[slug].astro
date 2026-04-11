@@ -1,0 +1,336 @@
+---
+import Base from '../../layouts/Base.astro';
+import TrustScore from '../../components/TrustScore.astro';
+import EvidenceLevel from '../../components/EvidenceLevel.astro';
+import SubScores from '../../components/SubScores.astro';
+import QuickFacts from '../../components/QuickFacts.astro';
+import ClinicalTrials from '../../components/ClinicalTrials.astro';
+import ResearchPapers from '../../components/ResearchPapers.astro';
+import FdaData from '../../components/FdaData.astro';
+import RegulatoryStatus from '../../components/RegulatoryStatus.astro';
+import LastVerified from '../../components/LastVerified.astro';
+import PeptideCard from '../../components/PeptideCard.astro';
+import {
+  getAllPeptides,
+  getPeptideBySlug,
+  getTrialsForPeptide,
+  getPapersForPeptide,
+  getFdaEventsForPeptide,
+  getRelatedPeptides,
+} from '../../lib/db';
+import type { Peptide, ClinicalTrial, ResearchPaper, FdaEvent } from '../../lib/types';
+
+export async function getStaticPaths() {
+  const peptides = await getAllPeptides();
+  return peptides.map(p => ({
+    params: { slug: p.slug },
+    props: { peptide: p },
+  }));
+}
+
+const { peptide } = Astro.props as { peptide: Peptide };
+
+if (!peptide) {
+  return Astro.redirect('/404');
+}
+
+// Fetch related data
+const [trials, papers, fdaEvents, relatedPeptides] = await Promise.all([
+  getTrialsForPeptide(peptide.id),
+  getPapersForPeptide(peptide.id),
+  getFdaEventsForPeptide(peptide.id),
+  getRelatedPeptides(peptide.id, peptide.primary_use_cases ?? []),
+]);
+
+const trialCount = trials.length;
+const paperCount = papers.length;
+
+// Extended fields that may exist in DB but aren't in types yet
+const p = peptide as any;
+const grade = p.trust_grade ?? peptide.trust_label ?? null;
+const evidenceLevel = p.evidence_level ?? 'insufficient_data';
+const isApproved = peptide.fda_status?.toLowerCase().includes('approved') ?? false;
+const isCategory2 = p.is_category_2 ?? false;
+const regulatoryStatus = isCategory2 ? 'category_2_restricted'
+  : isApproved ? 'approved'
+  : p.regulatory_status ?? 'unregulated';
+const researchScore = p.research_score ?? null;
+const safetyScore = p.safety_score ?? null;
+const useCases: string[] = peptide.primary_use_cases ?? [];
+
+// Evidence level label for description
+const evidenceLevelLabels: Record<string, string> = {
+  fda_approved: 'FDA Approved',
+  strong_clinical_evidence: 'Strong clinical evidence',
+  emerging_research: 'Emerging research',
+  preclinical_only: 'Preclinical data only',
+  insufficient_data: 'Insufficient data',
+};
+const evidenceLevelLabel = evidenceLevelLabels[evidenceLevel] ?? 'Unclassified';
+
+// SEO
+const pageTitle = `${peptide.name} — Trust Score, Research & Safety | CheckPeptides`;
+const pageDescription = `${peptide.name} has a trust score of ${peptide.trust_score ?? 'N/A'}/100 (${grade ?? '?'}). ${trialCount} clinical trial${trialCount !== 1 ? 's' : ''}, ${paperCount} research paper${paperCount !== 1 ? 's' : ''}. ${evidenceLevelLabel}.`;
+
+// Schema.org
+const drugSchema = isApproved ? {
+  '@context': 'https://schema.org',
+  '@type': 'Drug',
+  name: peptide.name,
+  description: peptide.description ?? peptide.evidence_summary ?? '',
+  ...(p.molecular_formula && { activeIngredient: p.molecular_formula }),
+  legalStatus: peptide.fda_status ?? 'Not FDA Approved',
+  url: `https://checkpeptides.com/peptide/${peptide.slug}/`,
+} : {
+  '@context': 'https://schema.org',
+  '@type': 'ChemicalSubstance',
+  name: peptide.name,
+  description: peptide.description ?? peptide.evidence_summary ?? '',
+  ...(p.molecular_formula && { molecularFormula: p.molecular_formula }),
+  url: `https://checkpeptides.com/peptide/${peptide.slug}/`,
+};
+
+// FAQ schema
+const faqEntries: { question: string; answer: string }[] = [];
+
+faqEntries.push({
+  question: `Is ${peptide.name} FDA approved?`,
+  answer: isApproved
+    ? `Yes, ${peptide.name} is FDA approved.`
+    : isCategory2
+      ? `No, ${peptide.name} is not FDA approved. It is classified as FDA Category 2 and is banned from compounding pharmacies.`
+      : `No, ${peptide.name} has not been approved by the FDA for human therapeutic use. It is sold as a research chemical.`,
+});
+
+if (trialCount > 0) {
+  faqEntries.push({
+    question: `How many clinical trials has ${peptide.name} been studied in?`,
+    answer: `${peptide.name} has been studied in ${trialCount} registered clinical trial${trialCount !== 1 ? 's' : ''}. CheckPeptides tracks phase, status, and sponsor data for each trial.`,
+  });
+}
+
+if (peptide.trust_score !== null) {
+  faqEntries.push({
+    question: `What is the trust score for ${peptide.name}?`,
+    answer: `${peptide.name} has a CheckPeptides trust score of ${peptide.trust_score}/100 (grade: ${grade ?? 'N/A'}). This score is based on clinical trial volume, research paper quality, FDA data, and evidence classification.`,
+  });
+}
+
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqEntries.map(faq => ({
+    '@type': 'Question',
+    name: faq.question,
+    acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+  })),
+};
+---
+
+<Base title={pageTitle} description={pageDescription}>
+  <script type="application/ld+json" set:html={JSON.stringify(drugSchema)} />
+  <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
+
+  <!-- Page header with gradient -->
+  <div class="hero-gradient border-b border-white/[0.06]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8">
+      <!-- Breadcrumb -->
+      <nav class="text-sm text-[#64748b] mb-6 flex items-center gap-2">
+        <a href="/" class="hover:text-cyan-400 transition-colors duration-200">Home</a>
+        <span class="text-[#334155]">/</span>
+        <a href="/peptides/" class="hover:text-cyan-400 transition-colors duration-200">Peptides</a>
+        <span class="text-[#334155]">/</span>
+        <span class="text-[#94a3b8]">{peptide.name}</span>
+      </nav>
+
+      <!-- Main header card -->
+      <div class="glass-card p-6 sm:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-start gap-6">
+          <div class="shrink-0">
+            <TrustScore score={peptide.trust_score} grade={grade} />
+          </div>
+          <div class="flex-1 min-w-0">
+            <h1 class="text-3xl sm:text-4xl text-white mb-1" style="font-family: 'DM Serif Display', serif;">{peptide.name}</h1>
+            {p.aliases && p.aliases.length > 0 && (
+              <p class="text-[#64748b] text-sm mt-1">Also known as: {p.aliases.join(', ')}</p>
+            )}
+            <div class="flex flex-wrap gap-2 mt-4">
+              <EvidenceLevel level={evidenceLevel} />
+              <RegulatoryStatus status={regulatoryStatus} isCategory2={isCategory2} />
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-scores -->
+        {(researchScore !== null || safetyScore !== null) && (
+          <div class="mt-6 pt-6 border-t border-white/[0.06]">
+            <SubScores researchScore={researchScore} safetyScore={safetyScore} />
+          </div>
+        )}
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="grid lg:grid-cols-3 gap-8">
+      <!-- Main Content -->
+      <div class="lg:col-span-2 space-y-6">
+
+        <!-- LLM Summary -->
+        {(peptide.evidence_summary || peptide.description) && (
+          <div class="glass-card p-6 sm:p-8">
+            <h2 class="text-lg text-white mb-4" style="font-family: 'DM Serif Display', serif;">Overview</h2>
+            <p class="text-[#94a3b8] leading-relaxed text-[15px]">
+              {peptide.evidence_summary ?? peptide.description}
+            </p>
+            {peptide.mechanism && (
+              <div class="mt-5 pt-5 border-t border-white/[0.06]">
+                <p class="text-[10px] font-semibold text-[#64748b] uppercase tracking-widest mb-2">Mechanism of Action</p>
+                <p class="text-[#94a3b8] text-sm leading-relaxed">{peptide.mechanism}</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        <!-- Clinical Trials -->
+        <ClinicalTrials trials={trials as ClinicalTrial[]} totalCount={trialCount} />
+
+        <!-- Research Papers -->
+        <ResearchPapers papers={papers as ResearchPaper[]} totalCount={paperCount} />
+
+        <!-- FDA Data -->
+        <FdaData fdaEvents={fdaEvents as FdaEvent | null} peptide={peptide} />
+
+        <!-- Use Cases -->
+        {useCases.length > 0 && (
+          <section class="glass-card p-6 sm:p-8">
+            <h2 class="text-lg text-white mb-5" style="font-family: 'DM Serif Display', serif;">Use Cases</h2>
+            <div class="flex flex-wrap gap-2">
+              {useCases.map(uc => (
+                <a
+                  href={`/use-cases/${uc.toLowerCase().replace(/\s+/g, '-')}/`}
+                  class="px-4 py-2 bg-white/[0.04] hover:bg-cyan-500/[0.1] text-[#94a3b8] hover:text-cyan-300 rounded-full text-sm border border-white/[0.06] hover:border-cyan-500/25 transition-all duration-200"
+                >
+                  {uc}
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <!-- Dosing Notes (if available) -->
+        {peptide.dosing_notes && (
+          <section class="glass-card p-6 sm:p-8">
+            <h2 class="text-lg text-white mb-4" style="font-family: 'DM Serif Display', serif;">Dosing Notes</h2>
+            <p class="text-[#94a3b8] text-sm leading-relaxed">{peptide.dosing_notes}</p>
+            <p class="text-xs text-[#475569] mt-4 italic">This is not medical advice. Consult a qualified healthcare provider.</p>
+          </section>
+        )}
+
+        <!-- FAQ Section -->
+        {faqEntries.length > 0 && (
+          <section class="glass-card p-6 sm:p-8">
+            <h2 class="text-lg text-white mb-5" style="font-family: 'DM Serif Display', serif;">Frequently Asked Questions</h2>
+            <div class="space-y-3">
+              {faqEntries.map(faq => (
+                <details class="border border-white/[0.06] rounded-xl bg-white/[0.02] group">
+                  <summary class="px-5 py-4 cursor-pointer text-sm font-medium text-[#e2e8f0] hover:text-cyan-400 transition-colors duration-200 flex items-center justify-between">
+                    {faq.question}
+                    <svg class="w-4 h-4 text-[#475569] transition-transform duration-200 group-open:rotate-180 shrink-0 ml-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </summary>
+                  <div class="px-5 pb-5 text-sm text-[#94a3b8] leading-relaxed">
+                    {faq.answer}
+                  </div>
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <!-- Related Peptides -->
+        {relatedPeptides.length > 0 && (
+          <section>
+            <h2 class="section-header text-xl text-white mb-5" style="font-family: 'DM Serif Display', serif;">Related Peptides</h2>
+            <div class="grid sm:grid-cols-2 gap-3">
+              {relatedPeptides.map(rp => (
+                <PeptideCard peptide={rp as Peptide} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        <!-- Last Verified -->
+        <div class="pt-2">
+          <LastVerified date={peptide.updated_at} />
+        </div>
+
+      </div>
+
+      <!-- Sidebar -->
+      <div class="space-y-6">
+
+        <!-- Quick Facts -->
+        <QuickFacts peptide={peptide} />
+
+        <!-- Trust Score Breakdown (if sub-scores exist) -->
+        {(researchScore !== null || safetyScore !== null) && (
+          <div class="glass-card p-6">
+            <h3 class="text-[10px] font-semibold text-[#64748b] uppercase tracking-widest mb-5">Score Breakdown</h3>
+            <SubScores researchScore={researchScore} safetyScore={safetyScore} />
+          </div>
+        )}
+
+        <!-- Stats summary -->
+        <div class="glass-card p-6">
+          <h3 class="text-[10px] font-semibold text-[#64748b] uppercase tracking-widest mb-5">Evidence Summary</h3>
+          <dl class="space-y-4 text-sm">
+            <div class="flex justify-between items-center">
+              <dt class="text-[#94a3b8]">Clinical Trials</dt>
+              <dd class="font-bold text-[#e2e8f0] tabular-nums" style="font-family: 'IBM Plex Sans', sans-serif;">{trialCount}</dd>
+            </div>
+            <div class="flex justify-between items-center">
+              <dt class="text-[#94a3b8]">Research Papers</dt>
+              <dd class="font-bold text-[#e2e8f0] tabular-nums" style="font-family: 'IBM Plex Sans', sans-serif;">{paperCount}</dd>
+            </div>
+            <div class="flex justify-between items-center">
+              <dt class="text-[#94a3b8]">Trust Score</dt>
+              <dd class="font-bold text-[#e2e8f0] tabular-nums" style="font-family: 'IBM Plex Sans', sans-serif;">
+                {peptide.trust_score !== null ? `${peptide.trust_score}/100` : 'N/A'}
+              </dd>
+            </div>
+            <div class="flex justify-between items-center">
+              <dt class="text-[#94a3b8]">Grade</dt>
+              <dd class="font-bold text-[#e2e8f0]">{grade ?? 'N/A'}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- Compare CTA -->
+        <div class="glass-card p-6 border-cyan-500/15 relative overflow-hidden">
+          <div class="absolute inset-0 bg-gradient-to-br from-cyan-500/[0.04] to-transparent pointer-events-none"></div>
+          <div class="relative z-10">
+            <h3 class="text-sm font-semibold text-cyan-400 mb-2">Compare Peptides</h3>
+            <p class="text-xs text-[#94a3b8] mb-4">See how {peptide.name} stacks up against similar peptides.</p>
+            <a
+              href="/compare/"
+              class="block w-full text-center px-4 py-2.5 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white text-sm font-semibold rounded-lg transition-all duration-200 shadow-lg shadow-cyan-500/15"
+            >
+              View Comparisons
+            </a>
+          </div>
+        </div>
+
+        <!-- Browse all link -->
+        <a
+          href="/peptides/"
+          class="block text-center text-sm text-[#64748b] hover:text-cyan-400 transition-colors duration-200 py-2"
+        >
+          &larr; Browse all peptides
+        </a>
+
+      </div>
+    </div>
+  </div>
+</Base>

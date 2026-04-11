@@ -1,0 +1,277 @@
+---
+import Base from '../../layouts/Base.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import TrustScore from '../../components/TrustScore.astro';
+import { getAllVendors, getVendorBySlug, getReputationForVendor } from '../../lib/db';
+import type { Vendor, VendorReputation } from '../../lib/types';
+
+export async function getStaticPaths() {
+  const vendors = await getAllVendors() as Vendor[];
+  return vendors.map(v => ({ params: { slug: v.slug } }));
+}
+
+const { slug } = Astro.params;
+const vendor = await getVendorBySlug(slug!) as Vendor;
+if (!vendor) return Astro.redirect('/404');
+
+const reputation = await getReputationForVendor(vendor.id) as VendorReputation[];
+
+const v = vendor as any;
+const transparencyScore = v.transparency_score ?? null;
+const reputationScore = v.reputation_score ?? null;
+const complianceScore = v.compliance_score ?? null;
+const fdaWarnings = v.fda_warnings ?? [];
+const yearsInBusiness = v.years_in_business ?? null;
+
+const trustpilotEntry = reputation.find(r => r.source?.toLowerCase().includes('trustpilot'));
+const bbbEntry = reputation.find(r => r.source?.toLowerCase().includes('bbb'));
+const redditEntries = reputation.filter(r => r.source?.toLowerCase().includes('reddit'));
+
+const breadcrumbItems = [
+  { label: 'Home', href: '/' },
+  { label: 'Vendors', href: '/vendors/' },
+  { label: vendor.name, href: `/vendor/${vendor.slug}/` },
+];
+
+function barColor(score: number | null): string {
+  if (score === null) return 'bg-slate-600';
+  if (score > 70) return 'bg-emerald-500';
+  if (score > 50) return 'bg-yellow-500';
+  return 'bg-red-500';
+}
+
+function labelColor(score: number | null): string {
+  if (score === null) return 'text-slate-400';
+  if (score > 70) return 'text-emerald-400';
+  if (score > 50) return 'text-yellow-400';
+  return 'text-red-400';
+}
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      name: vendor.name,
+      ...(vendor.website && { url: vendor.website }),
+      ...(vendor.description && { description: vendor.description }),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: breadcrumbItems.map((item, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: item.label,
+        item: new URL(item.href, Astro.site).toString(),
+      })),
+    },
+  ],
+};
+
+const pageTitle = `${vendor.name} — Peptide Vendor Review & Trust Score | CheckPeptides`;
+const pageDescription = `${vendor.name} trust score: ${vendor.trust_score ?? 'N/A'}/100. ${vendor.coa_available ? 'COA available. ' : ''}${vendor.third_party_tested ? 'Third-party tested.' : ''} Full vendor review on CheckPeptides.`;
+---
+
+<Base title={pageTitle} description={pageDescription} schema={schema}>
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <Breadcrumb items={breadcrumbItems} />
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- Main content -->
+      <div class="lg:col-span-2 space-y-6">
+        <!-- Header -->
+        <div class="flex items-start gap-5">
+          <TrustScore score={vendor.trust_score} grade={v.trust_grade ?? vendor.trust_label} />
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-bold text-slate-100 mb-2">{vendor.name}</h1>
+            <div class="flex flex-wrap gap-2">
+              {vendor.coa_available && (
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-900/50 text-teal-300 border border-teal-700 rounded-full text-sm font-medium">COA Available</span>
+              )}
+              {vendor.third_party_tested && (
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-900/50 text-blue-300 border border-blue-700 rounded-full text-sm font-medium">3rd Party Tested</span>
+              )}
+              {vendor.accepts_crypto && (
+                <span class="px-2.5 py-1 bg-purple-900/40 text-purple-300 border border-purple-700 rounded-full text-sm">Crypto Accepted</span>
+              )}
+              {yearsInBusiness && (
+                <span class="px-2.5 py-1 bg-slate-700/60 text-slate-400 border border-slate-600 rounded-full text-sm">{yearsInBusiness} years in business</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-score bars -->
+        {(transparencyScore !== null || reputationScore !== null || complianceScore !== null) && (
+          <div class="bg-slate-800 border border-slate-700 rounded-xl p-6">
+            <h2 class="text-lg font-semibold text-slate-100 mb-4">Trust Score Breakdown</h2>
+            <div class="space-y-4">
+              {[
+                { label: 'Transparency', score: transparencyScore },
+                { label: 'Reputation', score: reputationScore },
+                { label: 'Compliance', score: complianceScore },
+              ].map(({ label, score }) => (
+                <div>
+                  <div class="flex justify-between items-center mb-1.5">
+                    <span class="text-sm text-slate-300">{label}</span>
+                    <span class={`text-sm font-semibold ${labelColor(score)}`}>
+                      {score !== null ? `${score}/100` : 'N/A'}
+                    </span>
+                  </div>
+                  <div class="w-full bg-slate-700 rounded-full h-2">
+                    <div
+                      class={`h-2 rounded-full transition-all ${barColor(score)}`}
+                      style={`width: ${score !== null ? score : 0}%`}
+                    ></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <!-- Description -->
+        {vendor.description && (
+          <div class="bg-slate-800 border border-slate-700 rounded-xl p-6">
+            <h2 class="text-lg font-semibold text-slate-100 mb-3">About {vendor.name}</h2>
+            <p class="text-slate-300 leading-relaxed">{vendor.description}</p>
+          </div>
+        )}
+
+        <!-- FDA Warnings -->
+        {fdaWarnings.length > 0 && (
+          <div class="bg-red-900/20 border border-red-700/50 rounded-xl p-6">
+            <h2 class="text-lg font-semibold text-red-300 mb-3 flex items-center gap-2">
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+              </svg>
+              FDA Warnings
+            </h2>
+            <ul class="space-y-2">
+              {fdaWarnings.map((warning: string) => (
+                <li class="text-red-200 text-sm leading-relaxed flex items-start gap-2">
+                  <span class="shrink-0 mt-0.5 text-red-400">•</span>
+                  {warning}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <!-- Reputation sources -->
+        {reputation.length > 0 && (
+          <div class="bg-slate-800 border border-slate-700 rounded-xl p-6">
+            <h2 class="text-lg font-semibold text-slate-100 mb-4">Community & Platform Ratings</h2>
+            <div class="space-y-4">
+              {trustpilotEntry && (
+                <div class="flex items-start gap-3 pb-4 border-b border-slate-700">
+                  <span class="shrink-0 px-2 py-0.5 bg-emerald-900/40 text-emerald-300 border border-emerald-700 rounded text-xs font-medium">Trustpilot</span>
+                  <div>
+                    {trustpilotEntry.sentiment && <p class="text-xs text-slate-500 capitalize mb-1">{trustpilotEntry.sentiment} sentiment</p>}
+                    {trustpilotEntry.content && <p class="text-slate-400 text-sm leading-relaxed">{trustpilotEntry.content}</p>}
+                  </div>
+                </div>
+              )}
+              {bbbEntry && (
+                <div class="flex items-start gap-3 pb-4 border-b border-slate-700">
+                  <span class="shrink-0 px-2 py-0.5 bg-blue-900/40 text-blue-300 border border-blue-700 rounded text-xs font-medium">BBB</span>
+                  <div>
+                    {bbbEntry.sentiment && <p class="text-xs text-slate-500 capitalize mb-1">{bbbEntry.sentiment} sentiment</p>}
+                    {bbbEntry.content && <p class="text-slate-400 text-sm leading-relaxed">{bbbEntry.content}</p>}
+                  </div>
+                </div>
+              )}
+              {redditEntries.length > 0 && (
+                <div class="flex items-start gap-3">
+                  <span class="shrink-0 px-2 py-0.5 bg-orange-900/40 text-orange-300 border border-orange-700 rounded text-xs font-medium">Reddit</span>
+                  <div>
+                    <p class="text-xs text-slate-500 mb-1">{redditEntries.length} mention{redditEntries.length !== 1 ? 's' : ''} tracked</p>
+                    {redditEntries[0].content && <p class="text-slate-400 text-sm leading-relaxed">{redditEntries[0].content}</p>}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <!-- Sidebar -->
+      <div class="space-y-4">
+        <!-- Quick info card -->
+        <div class="bg-slate-800 border border-slate-700 rounded-xl p-5">
+          <h2 class="text-base font-semibold text-slate-100 mb-4">Vendor Info</h2>
+          <dl class="space-y-3 text-sm">
+            {vendor.website && (
+              <div>
+                <dt class="text-slate-500 text-xs uppercase tracking-wide mb-1">Website</dt>
+                <dd>
+                  <a href={vendor.website} target="_blank" rel="noopener noreferrer" class="text-teal-400 hover:text-teal-300 transition-colors break-all">
+                    {new URL(vendor.website).hostname.replace(/^www\./, '')}
+                  </a>
+                </dd>
+              </div>
+            )}
+            {vendor.ships_to && vendor.ships_to.length > 0 && (
+              <div>
+                <dt class="text-slate-500 text-xs uppercase tracking-wide mb-1">Ships To</dt>
+                <dd class="text-slate-300">{vendor.ships_to.join(', ')}</dd>
+              </div>
+            )}
+            {vendor.peptides_offered && vendor.peptides_offered.length > 0 && (
+              <div>
+                <dt class="text-slate-500 text-xs uppercase tracking-wide mb-1">Peptides Offered</dt>
+                <dd class="flex flex-wrap gap-1 mt-1">
+                  {vendor.peptides_offered.slice(0, 6).map(p => (
+                    <span class="px-1.5 py-0.5 bg-slate-700 text-slate-400 rounded text-xs">{p}</span>
+                  ))}
+                  {vendor.peptides_offered.length > 6 && (
+                    <span class="text-xs text-slate-500">+{vendor.peptides_offered.length - 6} more</span>
+                  )}
+                </dd>
+              </div>
+            )}
+            {vendor.accepts_credit_card !== null && (
+              <div>
+                <dt class="text-slate-500 text-xs uppercase tracking-wide mb-1">Payment</dt>
+                <dd class="text-slate-300 space-y-0.5">
+                  {vendor.accepts_credit_card && <p>Credit Card</p>}
+                  {vendor.accepts_crypto && <p>Cryptocurrency</p>}
+                </dd>
+              </div>
+            )}
+            {vendor.reddit_mentions !== null && vendor.reddit_mentions > 0 && (
+              <div>
+                <dt class="text-slate-500 text-xs uppercase tracking-wide mb-1">Reddit Mentions</dt>
+                <dd class="text-slate-300">{vendor.reddit_mentions} mentions
+                  {vendor.reddit_sentiment && (
+                    <span class={`ml-1.5 text-xs ${vendor.reddit_sentiment === 'positive' ? 'text-emerald-400' : vendor.reddit_sentiment === 'negative' ? 'text-red-400' : 'text-slate-400'}`}>
+                      ({vendor.reddit_sentiment})
+                    </span>
+                  )}
+                </dd>
+              </div>
+            )}
+          </dl>
+
+          {vendor.website && (
+            <a
+              href={vendor.website}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-4 block w-full text-center py-2.5 px-4 bg-teal-600 hover:bg-teal-500 text-white font-semibold rounded-lg transition-colors text-sm"
+            >
+              Visit Vendor →
+            </a>
+          )}
+        </div>
+
+        <!-- Disclaimer -->
+        <div class="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+          <p class="text-xs text-slate-500 leading-relaxed">
+            Trust scores are based on publicly available data. Do your own due diligence before purchasing. CheckPeptides does not endorse any vendor.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</Base>

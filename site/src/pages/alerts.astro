@@ -1,0 +1,124 @@
+---
+import Base from '../layouts/Base.astro';
+import { getChangeLog } from '../lib/db';
+import type { ChangeLogEntry } from '../lib/types';
+
+const entries = await getChangeLog(100) as ChangeLogEntry[];
+
+const entityTypeBadge: Record<string, { label: string; cls: string }> = {
+  peptide: { label: 'Peptide', cls: 'bg-teal-900/50 text-teal-300 border-teal-700' },
+  vendor: { label: 'Vendor', cls: 'bg-blue-900/50 text-blue-300 border-blue-700' },
+  clinic: { label: 'Clinic', cls: 'bg-purple-900/50 text-purple-300 border-purple-700' },
+};
+
+const changeTypeBadge: Record<string, { cls: string }> = {
+  score_change: { cls: 'bg-yellow-900/40 text-yellow-300 border-yellow-700' },
+  fda_warning: { cls: 'bg-red-900/40 text-red-300 border-red-700' },
+  new_trial: { cls: 'bg-blue-900/40 text-blue-300 border-blue-700' },
+  status_change: { cls: 'bg-orange-900/40 text-orange-300 border-orange-700' },
+};
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', {
+    year: 'numeric', month: 'short', day: 'numeric',
+  });
+}
+
+function entityUrl(type: string, id: number): string | null {
+  // We don't have slug here, but we have the entity_id — return null for now
+  return null;
+}
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Peptide Safety Alerts & Data Updates',
+  itemListElement: entries.slice(0, 10).map((e, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    name: `${e.entity_type} ${e.field_changed} change — ${formatDate(e.detected_at)}`,
+  })),
+};
+---
+
+<Base
+  title="Peptide Safety Alerts & Updates | CheckPeptides"
+  description="Chronological feed of peptide trust score changes, FDA warnings, new clinical trials, and vendor status updates tracked by CheckPeptides."
+  schema={schema}
+>
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <!-- Header -->
+    <div class="mb-8">
+      <nav aria-label="Breadcrumb" class="mb-4">
+        <ol class="flex items-center gap-1.5 text-sm text-slate-400">
+          <li><a href="/" class="hover:text-teal-400 transition-colors">Home</a></li>
+          <li><svg class="w-3.5 h-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg></li>
+          <li><span class="text-slate-200 font-medium">Alerts</span></li>
+        </ol>
+      </nav>
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-100 mb-3">Peptide Safety Alerts & Updates</h1>
+      <p class="text-slate-400">
+        {entries.length} change{entries.length !== 1 ? 's' : ''} tracked. Auto-detected from ClinicalTrials.gov, PubMed, and openFDA data.
+      </p>
+    </div>
+
+    <!-- Feed -->
+    {entries.length > 0 ? (
+      <div class="space-y-3">
+        {entries.map(entry => {
+          const entityBadge = entityTypeBadge[entry.entity_type] ?? { label: entry.entity_type, cls: 'bg-slate-700/60 text-slate-400 border-slate-600' };
+          const fieldKey = entry.field_changed?.toLowerCase().replace(/ /g, '_') ?? '';
+          const changeBadge = changeTypeBadge[fieldKey] ?? null;
+          const date = formatDate(entry.detected_at);
+          return (
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <div class="flex flex-wrap items-center gap-2 mb-3">
+                <span class={`px-2 py-0.5 rounded-full text-xs font-medium border ${entityBadge.cls}`}>
+                  {entityBadge.label}
+                </span>
+                {changeBadge && (
+                  <span class={`px-2 py-0.5 rounded-full text-xs font-medium border ${changeBadge.cls}`}>
+                    {entry.field_changed?.replace(/_/g, ' ')}
+                  </span>
+                )}
+                <span class="text-xs text-slate-500 ml-auto">{date}</span>
+              </div>
+
+              <div class="text-sm text-slate-300 space-y-1">
+                <p>
+                  <span class="font-medium capitalize">{entry.field_changed?.replace(/_/g, ' ')}</span>
+                  {' '}changed for {entry.entity_type} ID {entry.entity_id}
+                </p>
+                {(entry.old_value || entry.new_value) && (
+                  <div class="flex items-center gap-2 text-xs text-slate-500 mt-1.5 bg-slate-700/40 rounded-lg px-3 py-2">
+                    {entry.old_value && (
+                      <span class="text-red-400/80 line-through">{entry.old_value.slice(0, 60)}</span>
+                    )}
+                    {entry.old_value && entry.new_value && <span class="text-slate-600">→</span>}
+                    {entry.new_value && (
+                      <span class="text-emerald-400/80">{entry.new_value.slice(0, 60)}</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    ) : (
+      <div class="bg-slate-800 border border-slate-700 rounded-xl p-12 text-center">
+        <svg class="w-12 h-12 mx-auto mb-3 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+        </svg>
+        <p class="text-slate-400">No alerts yet. Check back after the next data pipeline run.</p>
+      </div>
+    )}
+
+    <!-- Info box -->
+    <div class="mt-8 bg-slate-800/50 border border-slate-700/50 rounded-xl p-5">
+      <p class="text-sm text-slate-500 leading-relaxed">
+        <strong class="text-slate-400">How alerts work:</strong> The data pipeline runs monthly, comparing new data from ClinicalTrials.gov, PubMed, and openFDA against stored values. Any change in trust score, FDA status, trial count, or vendor compliance generates an alert entry.
+      </p>
+    </div>
+  </div>
+</Base>

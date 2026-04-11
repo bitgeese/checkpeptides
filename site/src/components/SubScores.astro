@@ -1,0 +1,56 @@
+---
+interface Props {
+  researchScore: number | null;
+  safetyScore: number | null;
+}
+
+const { researchScore, safetyScore } = Astro.props;
+
+function barGradient(score: number | null): string {
+  if (score === null) return 'bg-slate-600';
+  if (score > 70) return 'progress-bar-emerald';
+  if (score > 50) return 'progress-bar-yellow';
+  return 'progress-bar-red';
+}
+
+function labelColor(score: number | null): string {
+  if (score === null) return 'text-slate-500';
+  if (score > 70) return 'text-emerald-400';
+  if (score > 50) return 'text-yellow-400';
+  return 'text-red-400';
+}
+---
+
+<div class="space-y-5">
+  <!-- Research Evidence -->
+  <div>
+    <div class="flex justify-between items-center mb-2">
+      <span class="text-sm text-[#e2e8f0] font-medium">Research Evidence</span>
+      <span class={`text-sm font-bold tabular-nums ${labelColor(researchScore)}`} style="font-family: 'IBM Plex Sans', sans-serif;">
+        {researchScore !== null ? `${researchScore}/100` : 'N/A'}
+      </span>
+    </div>
+    <div class="w-full bg-white/[0.06] rounded-full h-2.5 overflow-hidden">
+      <div
+        class={`h-full rounded-full transition-all duration-500 ease-out ${barGradient(researchScore)}`}
+        style={`width: ${researchScore !== null ? researchScore : 0}%`}
+      ></div>
+    </div>
+  </div>
+
+  <!-- Safety Profile -->
+  <div>
+    <div class="flex justify-between items-center mb-2">
+      <span class="text-sm text-[#e2e8f0] font-medium">Safety Profile</span>
+      <span class={`text-sm font-bold tabular-nums ${labelColor(safetyScore)}`} style="font-family: 'IBM Plex Sans', sans-serif;">
+        {safetyScore !== null ? `${safetyScore}/100` : 'N/A'}
+      </span>
+    </div>
+    <div class="w-full bg-white/[0.06] rounded-full h-2.5 overflow-hidden">
+      <div
+        class={`h-full rounded-full transition-all duration-500 ease-out ${barGradient(safetyScore)}`}
+        style={`width: ${safetyScore !== null ? safetyScore : 0}%`}
+      ></div>
+    </div>
+  </div>
+</div>

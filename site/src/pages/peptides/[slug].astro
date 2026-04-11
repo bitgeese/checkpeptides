@@ -1,0 +1,200 @@
+---
+import Base from '../../layouts/Base.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import PeptideCard from '../../components/PeptideCard.astro';
+import { getUseCases, getUseCaseBySlug, getPeptidesForUseCase } from '../../lib/db';
+import type { UseCase, Peptide } from '../../lib/types';
+
+export async function getStaticPaths() {
+  const useCases = await getUseCases() as UseCase[];
+  return useCases.map(uc => ({ params: { slug: uc.slug } }));
+}
+
+const { slug } = Astro.params;
+const useCase = await getUseCaseBySlug(slug!) as UseCase;
+if (!useCase) return Astro.redirect('/404');
+
+const peptides = await getPeptidesForUseCase(useCase.id) as Peptide[];
+
+const breadcrumbItems = [
+  { label: 'Home', href: '/' },
+  { label: 'Peptides', href: '/peptides/' },
+  { label: useCase.name, href: `/peptides/${useCase.slug}/` },
+];
+
+// FAQ schema
+const topPeptides = peptides.slice(0, 3);
+const faqItems = [
+  {
+    '@type': 'Question',
+    name: `What are the best peptides for ${useCase.name.toLowerCase()}?`,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: topPeptides.length > 0
+        ? `Based on research evidence and trust scores, the top peptides for ${useCase.name.toLowerCase()} include: ${topPeptides.map(p => p.name).join(', ')}. Always consult a healthcare provider before use.`
+        : `Research on peptides for ${useCase.name.toLowerCase()} is ongoing. Always consult a healthcare provider before use.`,
+    },
+  },
+  {
+    '@type': 'Question',
+    name: `Are peptides for ${useCase.name.toLowerCase()} FDA approved?`,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: `FDA approval status varies by peptide. Check each peptide's profile on CheckPeptides for current regulatory status. Most research peptides are not FDA approved for general consumer use.`,
+    },
+  },
+];
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Article',
+      headline: `Best Peptides for ${useCase.name} — Research & Rankings`,
+      description: useCase.description ?? `Ranked list of peptides for ${useCase.name} with trust scores, evidence levels, and research data.`,
+    },
+    {
+      '@type': 'ItemList',
+      name: `Peptides for ${useCase.name}`,
+      itemListElement: peptides.map((p, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: p.name,
+        url: new URL(`/peptide/${p.slug}/`, Astro.site).toString(),
+      })),
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: faqItems,
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: breadcrumbItems.map((item, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: item.label,
+        item: new URL(item.href, Astro.site).toString(),
+      })),
+    },
+  ],
+};
+
+const pageTitle = `Best Peptides for ${useCase.name} — Research & Rankings | CheckPeptides`;
+const pageDescription = useCase.description
+  ? `${useCase.description.slice(0, 140)}. ${peptides.length} peptides ranked by trust score and evidence level.`
+  : `${peptides.length} peptides for ${useCase.name} ranked by trust score. Clinical trial data, FDA safety info, and research evidence.`;
+
+const evidenceLevelMap: Record<string, string> = {
+  fda_approved: 'FDA Approved',
+  strong_clinical_evidence: 'Strong Evidence',
+  emerging_research: 'Emerging',
+  preclinical_only: 'Preclinical',
+  insufficient_data: 'Insufficient Data',
+};
+
+const evidenceBadgeCls: Record<string, string> = {
+  fda_approved: 'bg-emerald-900/60 text-emerald-300 border border-emerald-700',
+  strong_clinical_evidence: 'bg-blue-900/60 text-blue-300 border border-blue-700',
+  emerging_research: 'bg-yellow-900/60 text-yellow-300 border border-yellow-700',
+  preclinical_only: 'bg-orange-900/60 text-orange-300 border border-orange-700',
+  insufficient_data: 'bg-slate-700/60 text-slate-400 border border-slate-600',
+};
+---
+
+<Base title={pageTitle} description={pageDescription} schema={schema}>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <Breadcrumb items={breadcrumbItems} />
+
+    <div class="mb-8">
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-100 mb-3">
+        Best Peptides for {useCase.name}
+      </h1>
+      {useCase.description && (
+        <p class="text-slate-400 text-lg leading-relaxed">{useCase.description}</p>
+      )}
+      <p class="text-slate-500 text-sm mt-2">{peptides.length} peptide{peptides.length !== 1 ? 's' : ''} ranked by trust score and research evidence.</p>
+    </div>
+
+    <!-- Peptide cards grid -->
+    {peptides.length > 0 ? (
+      <>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
+          {peptides.map(p => <PeptideCard peptide={p} />)}
+        </div>
+
+        <!-- Comparison table -->
+        <div class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden mb-10">
+          <div class="px-6 py-4 border-b border-slate-700">
+            <h2 class="text-lg font-semibold text-slate-100">Comparison Table</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="bg-slate-700/30 border-b border-slate-700">
+                  <th class="text-left px-4 py-3 text-slate-400 font-medium">Peptide</th>
+                  <th class="text-center px-4 py-3 text-slate-400 font-medium">Trust Score</th>
+                  <th class="text-center px-4 py-3 text-slate-400 font-medium hidden md:table-cell">Evidence Level</th>
+                  <th class="text-center px-4 py-3 text-slate-400 font-medium hidden sm:table-cell">FDA Status</th>
+                  <th class="text-right px-4 py-3"></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-700/50">
+                {peptides.map((p, i) => {
+                  const ev = (p as any).evidence_level ?? 'insufficient_data';
+                  const score = p.trust_score ?? null;
+                  const scoreCls = score === null ? 'text-slate-400' : score >= 80 ? 'text-emerald-400' : score >= 60 ? 'text-blue-400' : score >= 40 ? 'text-yellow-400' : 'text-red-400';
+                  return (
+                    <tr class="hover:bg-slate-800/80 transition-colors">
+                      <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                          <span class="text-slate-500 text-xs w-5">{i + 1}</span>
+                          <a href={`/peptide/${p.slug}/`} class="font-medium text-slate-100 hover:text-teal-400 transition-colors">{p.name}</a>
+                        </div>
+                      </td>
+                      <td class="px-4 py-3 text-center">
+                        <span class={`font-bold text-lg ${scoreCls}`}>{score ?? '—'}</span>
+                      </td>
+                      <td class="px-4 py-3 text-center hidden md:table-cell">
+                        <span class={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${evidenceBadgeCls[ev] ?? evidenceBadgeCls['insufficient_data']}`}>
+                          {evidenceLevelMap[ev] ?? ev}
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 text-center hidden sm:table-cell">
+                        <span class="text-xs text-slate-400">{p.fda_status ?? 'Unknown'}</span>
+                      </td>
+                      <td class="px-4 py-3 text-right">
+                        <a href={`/peptide/${p.slug}/`} class="text-teal-400 hover:text-teal-300 transition-colors text-xs">View →</a>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </>
+    ) : (
+      <div class="bg-slate-800 border border-slate-700 rounded-xl p-12 text-center mb-10">
+        <p class="text-slate-400">No peptides found for this use case yet.</p>
+      </div>
+    )}
+
+    <!-- FAQ -->
+    <div class="space-y-4">
+      <h2 class="text-xl font-semibold text-slate-100">Frequently Asked Questions</h2>
+      {faqItems.map(faq => (
+        <div class="bg-slate-800 border border-slate-700 rounded-xl p-5">
+          <h3 class="font-semibold text-slate-100 mb-2">{faq.name}</h3>
+          <p class="text-slate-400 text-sm leading-relaxed">{faq.acceptedAnswer.text}</p>
+        </div>
+      ))}
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="mt-8 bg-slate-800/50 border border-slate-700/50 rounded-xl p-5">
+      <p class="text-xs text-slate-500 leading-relaxed">
+        <strong class="text-slate-400">Disclaimer:</strong> Rankings are based on publicly available research data and do not constitute medical advice. Always consult a licensed healthcare provider before using any peptide.
+      </p>
+    </div>
+  </div>
+</Base>

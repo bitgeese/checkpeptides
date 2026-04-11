@@ -1,0 +1,41 @@
+---
+interface Props {
+  score: number | null;
+  grade: string | null;
+}
+
+const { score, grade } = Astro.props;
+
+function gradeColor(g: string | null): string {
+  if (!g) return 'text-slate-400 border-slate-600';
+  if (g.startsWith('A')) return 'text-emerald-400 border-emerald-400/60';
+  if (g.startsWith('B')) return 'text-blue-400 border-blue-400/60';
+  if (g.startsWith('C')) return 'text-yellow-400 border-yellow-400/60';
+  if (g.startsWith('D')) return 'text-orange-400 border-orange-400/60';
+  return 'text-red-400 border-red-400/60';
+}
+
+function glowClass(g: string | null): string {
+  if (!g) return '';
+  if (g.startsWith('A')) return 'trust-badge trust-badge-a';
+  if (g.startsWith('B')) return 'trust-badge trust-badge-b';
+  if (g.startsWith('C')) return 'trust-badge trust-badge-c';
+  if (g.startsWith('D')) return 'trust-badge trust-badge-d';
+  return 'trust-badge trust-badge-f';
+}
+
+const color = gradeColor(grade);
+const glow = glowClass(grade);
+---
+
+<div class={`relative inline-flex flex-col items-center justify-center w-24 h-24 rounded-full border-[3px] ${color} bg-[#111827] ${glow}`}>
+  <div class="absolute inset-0 rounded-full bg-gradient-to-br from-white/[0.04] to-transparent"></div>
+  {score !== null ? (
+    <>
+      <span class={`text-2xl font-bold leading-none relative z-10 ${color}`} style="font-family: 'IBM Plex Sans', sans-serif;">{score}</span>
+      <span class={`text-[10px] font-bold mt-1 uppercase tracking-wider relative z-10 ${color}`}>{grade ?? '?'}</span>
+    </>
+  ) : (
+    <span class="text-slate-400 text-lg font-bold relative z-10">N/A</span>
+  )}
+</div>

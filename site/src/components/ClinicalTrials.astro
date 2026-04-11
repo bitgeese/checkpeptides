@@ -1,0 +1,97 @@
+---
+import type { ClinicalTrial } from '../lib/types';
+
+interface Props {
+  trials: ClinicalTrial[];
+  totalCount: number;
+}
+
+const { trials, totalCount } = Astro.props;
+
+// Phase breakdown
+const phaseCounts: Record<string, number> = {};
+for (const t of trials) {
+  const phase = t.phase ?? 'Unknown';
+  phaseCounts[phase] = (phaseCounts[phase] ?? 0) + 1;
+}
+
+// Sort phases descending (Phase 3 first)
+const phaseOrder = ['Phase 4', 'Phase 3', 'Phase 2', 'Phase 1', 'Phase 0', 'N/A', 'Unknown'];
+const sortedPhases = Object.entries(phaseCounts).sort(([a], [b]) => {
+  const ai = phaseOrder.indexOf(a);
+  const bi = phaseOrder.indexOf(b);
+  return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+});
+
+const top5 = trials.slice(0, 5);
+
+function phaseColor(phase: string | null): string {
+  if (!phase) return 'bg-slate-500/[0.1] text-slate-300 border border-slate-500/25';
+  if (phase.includes('3') || phase.includes('4')) return 'bg-blue-500/[0.12] text-blue-300 border border-blue-500/25';
+  if (phase.includes('2')) return 'bg-cyan-500/[0.12] text-cyan-300 border border-cyan-500/25';
+  if (phase.includes('1')) return 'bg-slate-500/[0.12] text-slate-300 border border-slate-500/25';
+  return 'bg-slate-500/[0.08] text-slate-400 border border-slate-500/20';
+}
+
+function statusColor(status: string | null): string {
+  if (!status) return 'bg-slate-500/[0.1] text-slate-400 border border-slate-500/20';
+  const s = status.toLowerCase();
+  if (s === 'completed') return 'bg-emerald-500/[0.12] text-emerald-300 border border-emerald-500/25';
+  if (s === 'recruiting') return 'bg-cyan-500/[0.12] text-cyan-300 border border-cyan-500/25';
+  if (s === 'active, not recruiting') return 'bg-blue-500/[0.12] text-blue-300 border border-blue-500/25';
+  if (s === 'terminated' || s === 'withdrawn') return 'bg-red-500/[0.12] text-red-300 border border-red-500/25';
+  return 'bg-slate-500/[0.08] text-slate-400 border border-slate-500/20';
+}
+---
+
+<section class="glass-card p-6 sm:p-8">
+  <div class="flex items-center justify-between mb-5">
+    <h2 class="text-lg text-white" style="font-family: 'DM Serif Display', serif;">
+      {totalCount} Clinical Trial{totalCount !== 1 ? 's' : ''}
+    </h2>
+  </div>
+
+  {totalCount > 0 && sortedPhases.length > 0 && (
+    <div class="flex flex-wrap gap-2 mb-6">
+      {sortedPhases.map(([phase, count]) => (
+        <span class={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${phaseColor(phase)}`}>
+          {phase}: {count}
+        </span>
+      ))}
+    </div>
+  )}
+
+  {top5.length > 0 ? (
+    <ul class="space-y-5">
+      {top5.map(trial => (
+        <li class="border-t border-white/[0.06] pt-5 first:border-t-0 first:pt-0">
+          <a
+            href={`https://clinicaltrials.gov/study/${trial.nct_id}`}
+            target="_blank"
+            rel="noopener"
+            class="text-cyan-400 hover:text-cyan-300 font-medium text-sm leading-snug transition-colors duration-200"
+          >
+            {trial.title}
+          </a>
+          <div class="flex flex-wrap gap-2 mt-2.5 items-center">
+            <span class={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${phaseColor(trial.phase)}`}>
+              {trial.phase ?? 'Unknown Phase'}
+            </span>
+            <span class={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor(trial.status)}`}>
+              {trial.status ?? 'Status Unknown'}
+            </span>
+            {trial.sponsor && (
+              <span class="text-xs text-[#475569]">{trial.sponsor}</span>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p class="text-[#64748b] text-sm">No clinical trials registered for this peptide.</p>
+  )}
+
+  {totalCount > 5 && (
+    <p class="text-xs text-[#475569] mt-5">Showing 5 of {totalCount} trials.</p>
+  )}
+</section>

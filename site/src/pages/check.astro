@@ -1,0 +1,201 @@
+---
+import Base from '../layouts/Base.astro';
+import { getAllPeptides, getAllVendors, getAllClinics } from '../lib/db';
+import type { Peptide, Vendor, Clinic } from '../lib/types';
+
+const [peptides, vendors, clinics] = await Promise.all([
+  getAllPeptides() as Promise<Peptide[]>,
+  getAllVendors() as Promise<Vendor[]>,
+  getAllClinics() as Promise<Clinic[]>,
+]);
+
+// Build a flat search index
+interface SearchEntry {
+  type: 'peptide' | 'vendor' | 'clinic';
+  name: string;
+  slug: string;
+  url: string;
+  score: number | null;
+  detail: string;
+}
+
+const searchIndex: SearchEntry[] = [
+  ...peptides.map(p => ({
+    type: 'peptide' as const,
+    name: p.name,
+    slug: p.slug,
+    url: `/peptide/${p.slug}/`,
+    score: p.trust_score,
+    detail: [p.fda_status, (p as any).evidence_level?.replace(/_/g, ' ')].filter(Boolean).join(' · '),
+  })),
+  ...vendors.map(v => ({
+    type: 'vendor' as const,
+    name: v.name,
+    slug: v.slug,
+    url: `/vendor/${v.slug}/`,
+    score: v.trust_score,
+    detail: [v.coa_available ? 'COA' : null, v.third_party_tested ? '3rd party tested' : null].filter(Boolean).join(' · '),
+  })),
+  ...clinics.map(c => ({
+    type: 'clinic' as const,
+    name: c.name,
+    slug: c.slug,
+    url: `/clinic/${c.slug}/`,
+    score: c.google_rating ? Math.round(c.google_rating * 10) : null,
+    detail: [c.city_name, c.state_abbreviation].filter(Boolean).join(', '),
+  })),
+];
+
+const typeBadge = {
+  peptide: 'bg-teal-900/50 text-teal-300 border-teal-700',
+  vendor: 'bg-blue-900/50 text-blue-300 border-blue-700',
+  clinic: 'bg-purple-900/50 text-purple-300 border-purple-700',
+};
+
+const searchIndexJson = JSON.stringify(searchIndex);
+---
+
+<Base
+  title="Search Peptides, Clinics & Vendors | CheckPeptides"
+  description={`Search ${peptides.length} peptides, ${vendors.length} vendors, and ${clinics.length} clinics. Instant search across the full CheckPeptides database.`}
+>
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <!-- Header -->
+    <div class="mb-8 text-center">
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-100 mb-3">Search CheckPeptides</h1>
+      <p class="text-slate-400">
+        {peptides.length} peptides · {vendors.length} vendors · {clinics.length} clinics
+      </p>
+    </div>
+
+    <!-- Search input -->
+    <div class="relative mb-6">
+      <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+      </svg>
+      <input
+        id="search-input"
+        type="search"
+        placeholder="Search peptides, vendors, clinics..."
+        autofocus
+        class="w-full bg-slate-800 border border-slate-600 focus:border-teal-500 focus:outline-none rounded-xl py-4 pl-12 pr-4 text-slate-100 placeholder-slate-500 text-lg transition-colors"
+      />
+    </div>
+
+    <!-- Type filter -->
+    <div id="type-filter" class="flex flex-wrap gap-2 mb-6">
+      {(['all', 'peptide', 'vendor', 'clinic'] as const).map(t => (
+        <button
+          data-type={t}
+          class={`type-btn px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${t === 'all' ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-800 text-slate-400 border-slate-600 hover:border-teal-500 hover:text-teal-400'}`}
+        >
+          {t === 'all' ? 'All' : t.charAt(0).toUpperCase() + t.slice(1) + 's'}
+        </button>
+      ))}
+    </div>
+
+    <!-- Results -->
+    <div id="results" class="space-y-2"></div>
+
+    <!-- Empty state -->
+    <div id="empty-state" class="text-center py-16 text-slate-500">
+      <svg class="w-12 h-12 mx-auto mb-3 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+      </svg>
+      <p>Start typing to search</p>
+    </div>
+
+    <div id="no-results" class="hidden text-center py-12 text-slate-500">
+      No results found. Try a different search term.
+    </div>
+  </div>
+</Base>
+
+<script define:vars={{ searchIndexJson }}>
+  const index = JSON.parse(searchIndexJson);
+  const input = document.getElementById('search-input');
+  const resultsEl = document.getElementById('results');
+  const emptyState = document.getElementById('empty-state');
+  const noResults = document.getElementById('no-results');
+  const typeFilter = document.getElementById('type-filter');
+
+  let currentType = 'all';
+  let currentQuery = '';
+
+  const typeBadgeClass = {
+    peptide: 'bg-teal-900/50 text-teal-300 border-teal-700',
+    vendor: 'bg-blue-900/50 text-blue-300 border-blue-700',
+    clinic: 'bg-purple-900/50 text-purple-300 border-purple-700',
+  };
+
+  function render() {
+    const q = currentQuery.toLowerCase().trim();
+
+    if (!q) {
+      emptyState.style.display = '';
+      noResults.style.display = 'none';
+      resultsEl.innerHTML = '';
+      return;
+    }
+
+    emptyState.style.display = 'none';
+
+    const filtered = index.filter(item =>
+      (currentType === 'all' || item.type === currentType) &&
+      item.name.toLowerCase().includes(q)
+    );
+
+    if (filtered.length === 0) {
+      noResults.style.display = '';
+      resultsEl.innerHTML = '';
+      return;
+    }
+
+    noResults.style.display = 'none';
+
+    resultsEl.innerHTML = filtered.slice(0, 50).map(item => `
+      <a href="${item.url}" class="flex items-center gap-4 bg-slate-800 border border-slate-700 hover:border-teal-600 rounded-xl px-4 py-3 transition-colors group">
+        <span class="shrink-0 px-2 py-0.5 rounded-full text-xs font-medium border ${typeBadgeClass[item.type]}">
+          ${item.type}
+        </span>
+        <div class="flex-1 min-w-0">
+          <p class="font-medium text-slate-100 group-hover:text-teal-400 transition-colors truncate">${item.name}</p>
+          ${item.detail ? `<p class="text-xs text-slate-500 mt-0.5 truncate">${item.detail}</p>` : ''}
+        </div>
+        ${item.score !== null ? `<span class="shrink-0 text-sm font-bold ${item.score >= 80 ? 'text-emerald-400' : item.score >= 60 ? 'text-blue-400' : item.score >= 40 ? 'text-yellow-400' : 'text-red-400'}">${item.score}</span>` : ''}
+        <svg class="w-4 h-4 text-slate-600 group-hover:text-teal-500 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+        </svg>
+      </a>
+    `).join('');
+  }
+
+  input?.addEventListener('input', e => {
+    currentQuery = (e.target as HTMLInputElement).value;
+    render();
+  });
+
+  typeFilter?.addEventListener('click', e => {
+    const btn = (e.target as HTMLElement).closest('[data-type]') as HTMLButtonElement;
+    if (!btn) return;
+    currentType = btn.dataset.type ?? 'all';
+
+    document.querySelectorAll('.type-btn').forEach(b => {
+      const active = (b as HTMLElement).dataset.type === currentType;
+      b.className = `type-btn px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+        active ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-800 text-slate-400 border-slate-600 hover:border-teal-500 hover:text-teal-400'
+      }`;
+    });
+
+    render();
+  });
+
+  // Check for ?q= param on load
+  const params = new URLSearchParams(window.location.search);
+  const qParam = params.get('q');
+  if (qParam && input) {
+    (input as HTMLInputElement).value = qParam;
+    currentQuery = qParam;
+    render();
+  }
+</script>

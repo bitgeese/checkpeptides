@@ -1,0 +1,82 @@
+---
+import type { Vendor } from '../lib/types';
+
+interface Props {
+  vendor: Vendor;
+}
+
+const { vendor } = Astro.props;
+
+const v = vendor as any;
+const score = vendor.trust_score ?? null;
+const transparencyScore = v.transparency_score ?? null;
+const reputationScore = v.reputation_score ?? null;
+const complianceScore = v.compliance_score ?? null;
+
+function scoreColor(s: number | null): string {
+  if (s === null) return 'text-slate-400 border-slate-600';
+  if (s >= 80) return 'text-emerald-400 border-emerald-400/50';
+  if (s >= 60) return 'text-blue-400 border-blue-400/50';
+  if (s >= 40) return 'text-yellow-400 border-yellow-400/50';
+  return 'text-red-400 border-red-400/50';
+}
+
+const scoreColorCls = scoreColor(score);
+const yearsInBusiness = v.years_in_business ?? null;
+---
+
+<div class="glass-card p-5">
+  <div class="flex items-start gap-4 mb-4">
+    <!-- Score badge -->
+    <div class={`shrink-0 w-14 h-14 rounded-full border-2 flex flex-col items-center justify-center bg-[#111827] ${scoreColorCls} relative`}>
+      <div class="absolute inset-0 rounded-full bg-gradient-to-br from-white/[0.04] to-transparent"></div>
+      {score !== null ? (
+        <span class={`text-sm font-bold leading-none relative z-10 ${scoreColorCls}`} style="font-family: 'IBM Plex Sans', sans-serif;">{score}</span>
+      ) : (
+        <span class="text-xs text-slate-400 relative z-10">N/A</span>
+      )}
+    </div>
+
+    <div class="flex-1 min-w-0">
+      <a href={`/vendor/${vendor.slug}/`} class="font-semibold text-[#e2e8f0] hover:text-cyan-400 transition-colors duration-200 block leading-snug mb-1.5" style="font-family: 'DM Serif Display', serif;">
+        {vendor.name}
+      </a>
+      <div class="flex flex-wrap gap-1.5">
+        {vendor.coa_available && (
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-cyan-500/[0.1] text-cyan-300 border border-cyan-500/25 rounded-full text-xs font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+            COA Available
+          </span>
+        )}
+        {vendor.third_party_tested && (
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-500/[0.1] text-blue-300 border border-blue-500/25 rounded-full text-xs font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
+            3rd Party Tested
+          </span>
+        )}
+        {yearsInBusiness && (
+          <span class="px-2 py-0.5 bg-white/[0.04] text-[#94a3b8] border border-white/[0.06] rounded-full text-xs">
+            {yearsInBusiness} yrs
+          </span>
+        )}
+      </div>
+    </div>
+  </div>
+
+  {(transparencyScore !== null || reputationScore !== null || complianceScore !== null) && (
+    <div class="grid grid-cols-3 gap-3 pt-4 border-t border-white/[0.06]">
+      {[
+        { label: 'Transparency', score: transparencyScore },
+        { label: 'Reputation', score: reputationScore },
+        { label: 'Compliance', score: complianceScore },
+      ].map(({ label, score: s }) => (
+        <div class="text-center">
+          <p class="text-[10px] text-[#64748b] uppercase tracking-wider mb-1">{label}</p>
+          <p class={`text-sm font-bold tabular-nums ${s !== null ? (s >= 70 ? 'text-emerald-400' : s >= 50 ? 'text-yellow-400' : 'text-red-400') : 'text-[#475569]'}`} style="font-family: 'IBM Plex Sans', sans-serif;">
+            {s !== null ? s : '—'}
+          </p>
+        </div>
+      ))}
+    </div>
+  )}
+</div>

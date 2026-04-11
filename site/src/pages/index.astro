@@ -1,0 +1,184 @@
+---
+import Base from '../layouts/Base.astro';
+import PeptideCard from '../components/PeptideCard.astro';
+import { getAllPeptides, getAllClinics, getAllVendors, getUseCases, getChangeLog } from '../lib/db';
+import type { Peptide, Clinic, Vendor, UseCase, ChangeLogEntry } from '../lib/types';
+
+const [allPeptides, allClinics, allVendors, useCases, changeLog] = await Promise.all([
+  getAllPeptides() as Promise<Peptide[]>,
+  getAllClinics() as Promise<Clinic[]>,
+  getAllVendors() as Promise<Vendor[]>,
+  getUseCases() as Promise<UseCase[]>,
+  getChangeLog(5) as Promise<ChangeLogEntry[]>,
+]);
+
+const topPeptides = allPeptides.slice(0, 6);
+const totalClinics = allClinics.length;
+const totalVendors = allVendors.length;
+const totalPeptides = allPeptides.length;
+
+const entityTypeBadge: Record<string, { label: string; cls: string }> = {
+  peptide: { label: 'Peptide', cls: 'bg-cyan-500/[0.1] text-cyan-300 border-cyan-500/25' },
+  vendor: { label: 'Vendor', cls: 'bg-blue-500/[0.1] text-blue-300 border-blue-500/25' },
+  clinic: { label: 'Clinic', cls: 'bg-purple-500/[0.1] text-purple-300 border-purple-500/25' },
+};
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'CheckPeptides',
+  url: 'https://checkpeptides.com',
+  description: 'Research-backed trust verification for peptides. Clinical trial data, FDA adverse events, vendor ratings, and clinic directory.',
+  potentialAction: {
+    '@type': 'SearchAction',
+    target: {
+      '@type': 'EntryPoint',
+      urlTemplate: 'https://checkpeptides.com/check/?q={search_term_string}',
+    },
+    'query-input': 'required name=search_term_string',
+  },
+};
+---
+
+<Base
+  title="CheckPeptides — Trust Scores, Research & Safety Data for Peptides"
+  description="The peptide trust database. Research-backed scores for every peptide: clinical trials, FDA data, vendor ratings, and clinic directory."
+  schema={schema}
+>
+  <!-- Hero -->
+  <section class="hero-gradient relative overflow-hidden">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-24 sm:py-32 text-center relative z-10">
+      <div class="inline-flex items-center gap-2 px-4 py-2 bg-cyan-500/[0.08] text-cyan-300 border border-cyan-500/20 rounded-full text-sm font-medium mb-8 animate-fade-in">
+        <span class="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></span>
+        Research-backed peptide verification
+      </div>
+      <h1 class="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl text-white leading-[1.1] mb-6 animate-fade-in-up" style="font-family: 'DM Serif Display', serif;">
+        The peptide trust<br class="hidden sm:block" /> database.
+      </h1>
+      <p class="text-lg sm:text-xl text-[#94a3b8] mb-10 max-w-2xl mx-auto leading-relaxed animate-fade-in-up stagger-1">
+        Trust scores, clinical trial data, FDA adverse events, vendor ratings, and clinic directory — all verified from primary sources.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center animate-fade-in-up stagger-2">
+        <a
+          href="/check/"
+          class="group px-8 py-4 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white font-semibold rounded-xl transition-all duration-200 text-lg shadow-lg shadow-cyan-500/20 hover:shadow-cyan-500/30"
+        >
+          Search the Database
+          <span class="inline-block ml-1 transition-transform duration-200 group-hover:translate-x-0.5">&rarr;</span>
+        </a>
+        <a
+          href="/peptides/"
+          class="px-8 py-4 bg-white/[0.05] hover:bg-white/[0.08] text-[#e2e8f0] font-semibold rounded-xl transition-all duration-200 text-lg border border-white/[0.08] hover:border-white/[0.12]"
+        >
+          Browse Peptides
+        </a>
+      </div>
+    </div>
+    <!-- Subtle gradient orb decorations -->
+    <div class="absolute -top-24 -right-24 w-96 h-96 bg-cyan-500/[0.04] rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-32 -left-32 w-[30rem] h-[30rem] bg-teal-500/[0.03] rounded-full blur-3xl pointer-events-none"></div>
+  </section>
+
+  <!-- Stats bar -->
+  <section class="border-y border-white/[0.06] bg-[#0d1526]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div class="grid grid-cols-3 gap-6 text-center">
+        <div class="animate-fade-in-up stagger-1">
+          <p class="text-3xl sm:text-4xl font-bold text-cyan-400 tabular-nums" style="font-family: 'IBM Plex Sans', sans-serif;">{totalPeptides}</p>
+          <p class="text-sm text-[#64748b] mt-1.5 font-medium">Peptides tracked</p>
+        </div>
+        <div class="animate-fade-in-up stagger-2">
+          <p class="text-3xl sm:text-4xl font-bold text-cyan-400 tabular-nums" style="font-family: 'IBM Plex Sans', sans-serif;">{totalClinics.toLocaleString()}</p>
+          <p class="text-sm text-[#64748b] mt-1.5 font-medium">Clinics listed</p>
+        </div>
+        <div class="animate-fade-in-up stagger-3">
+          <p class="text-3xl sm:text-4xl font-bold text-cyan-400 tabular-nums" style="font-family: 'IBM Plex Sans', sans-serif;">{totalVendors}</p>
+          <p class="text-sm text-[#64748b] mt-1.5 font-medium">Vendors rated</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-20">
+    <!-- Top peptides -->
+    {topPeptides.length > 0 && (
+      <section>
+        <div class="flex items-center justify-between mb-8">
+          <h2 class="section-header text-2xl sm:text-3xl text-white" style="font-family: 'DM Serif Display', serif;">Top Rated Peptides</h2>
+          <a href="/peptides/" class="text-cyan-400 hover:text-cyan-300 transition-colors duration-200 text-sm font-medium whitespace-nowrap ml-4">
+            View all {totalPeptides} &rarr;
+          </a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {topPeptides.map(p => <PeptideCard peptide={p} />)}
+        </div>
+      </section>
+    )}
+
+    <!-- Use case links -->
+    {useCases.length > 0 && (
+      <section>
+        <div class="flex items-center justify-between mb-8">
+          <h2 class="section-header text-2xl sm:text-3xl text-white" style="font-family: 'DM Serif Display', serif;">Browse by Use Case</h2>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+          {useCases.map(uc => (
+            <a
+              href={`/peptides/${uc.slug}/`}
+              class="glass-card-interactive p-4 group"
+            >
+              <p class="font-medium text-[#e2e8f0] group-hover:text-cyan-400 transition-colors duration-200 text-sm">{uc.name}</p>
+              {uc.description && (
+                <p class="text-xs text-[#475569] mt-1 line-clamp-2">{uc.description}</p>
+              )}
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <!-- Latest alerts -->
+    {changeLog.length > 0 && (
+      <section>
+        <div class="flex items-center justify-between mb-8">
+          <h2 class="section-header text-2xl sm:text-3xl text-white" style="font-family: 'DM Serif Display', serif;">Latest Alerts</h2>
+          <a href="/alerts/" class="text-cyan-400 hover:text-cyan-300 transition-colors duration-200 text-sm font-medium whitespace-nowrap ml-4">
+            View all &rarr;
+          </a>
+        </div>
+        <div class="space-y-3">
+          {changeLog.map(entry => {
+            const badge = entityTypeBadge[entry.entity_type] ?? { label: entry.entity_type, cls: 'bg-slate-500/[0.1] text-slate-400 border-slate-500/25' };
+            const date = new Date(entry.detected_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            return (
+              <div class="glass-card px-5 py-4 flex items-start gap-4">
+                <span class={`shrink-0 mt-0.5 px-2.5 py-1 rounded-full text-xs font-medium border ${badge.cls}`}>{badge.label}</span>
+                <div class="flex-1 min-w-0">
+                  <p class="text-[#e2e8f0] text-sm">
+                    <span class="font-medium text-white capitalize">{entry.field_changed?.replace(/_/g, ' ')}</span>
+                    {entry.new_value && <span class="text-[#94a3b8]"> &rarr; {entry.new_value.slice(0, 80)}</span>}
+                  </p>
+                  <p class="text-xs text-[#475569] mt-1">{date}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    )}
+
+    <!-- Trust methodology CTA -->
+    <section class="glass-card p-10 sm:p-12 text-center relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-to-br from-cyan-500/[0.03] to-transparent pointer-events-none"></div>
+      <div class="relative z-10">
+        <h2 class="text-2xl sm:text-3xl text-white mb-4" style="font-family: 'DM Serif Display', serif;">How trust scores work</h2>
+        <p class="text-[#94a3b8] mb-8 max-w-xl mx-auto leading-relaxed">
+          Every score is built from clinical trial counts, FDA adverse event data, research papers, and regulatory status. No guesswork.
+        </p>
+        <a href="/about/" class="inline-block px-8 py-3.5 bg-white/[0.05] hover:bg-white/[0.08] text-[#e2e8f0] font-semibold rounded-xl transition-all duration-200 border border-white/[0.08] hover:border-white/[0.12]">
+          Read the Methodology &rarr;
+        </a>
+      </div>
+    </section>
+  </div>
+</Base>

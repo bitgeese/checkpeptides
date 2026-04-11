@@ -1,0 +1,71 @@
+---
+import type { Peptide } from '../lib/types';
+
+interface Props {
+  peptide: Peptide;
+}
+
+const { peptide } = Astro.props;
+
+// These fields may not be on the DB schema yet — safe access with fallback
+const p = peptide as any;
+---
+
+<div class="glass-card p-6">
+  <h3 class="text-[10px] font-semibold text-[#64748b] uppercase tracking-widest mb-5">Quick Facts</h3>
+  <dl class="space-y-4 text-sm">
+    <div class="flex justify-between gap-3">
+      <dt class="text-[#94a3b8] shrink-0">Classification</dt>
+      <dd class="text-[#e2e8f0] text-right font-medium">{p.classification ?? peptide.legal_status ?? 'N/A'}</dd>
+    </div>
+
+    {p.molecular_formula && (
+      <div class="flex justify-between gap-3">
+        <dt class="text-[#94a3b8] shrink-0">Molecular Formula</dt>
+        <dd class="text-[#e2e8f0] text-right font-mono text-xs tracking-wide">{p.molecular_formula}</dd>
+      </div>
+    )}
+
+    {p.molecular_weight && (
+      <div class="flex justify-between gap-3">
+        <dt class="text-[#94a3b8] shrink-0">Molecular Weight</dt>
+        <dd class="text-[#e2e8f0] text-right tabular-nums" style="font-family: 'IBM Plex Sans', sans-serif;">{p.molecular_weight} Da</dd>
+      </div>
+    )}
+
+    {p.cas_number && (
+      <div class="flex justify-between gap-3">
+        <dt class="text-[#94a3b8] shrink-0">CAS Number</dt>
+        <dd class="text-[#e2e8f0] text-right font-mono text-xs tracking-wide">{p.cas_number}</dd>
+      </div>
+    )}
+
+    {p.pubchem_cid && (
+      <div class="flex justify-between gap-3">
+        <dt class="text-[#94a3b8] shrink-0">PubChem</dt>
+        <dd class="text-right">
+          <a
+            href={`https://pubchem.ncbi.nlm.nih.gov/compound/${p.pubchem_cid}`}
+            target="_blank"
+            rel="noopener"
+            class="text-cyan-400 hover:text-cyan-300 transition-colors duration-200 text-sm"
+          >
+            CID {p.pubchem_cid} &nearr;
+          </a>
+        </dd>
+      </div>
+    )}
+
+    <div class="flex justify-between gap-3">
+      <dt class="text-[#94a3b8] shrink-0">Regulatory Status</dt>
+      <dd class="text-[#e2e8f0] text-right font-medium">{peptide.fda_status ?? 'N/A'}</dd>
+    </div>
+
+    {peptide.half_life && (
+      <div class="flex justify-between gap-3">
+        <dt class="text-[#94a3b8] shrink-0">Half-Life</dt>
+        <dd class="text-[#e2e8f0] text-right font-medium">{peptide.half_life}</dd>
+      </div>
+    )}
+  </dl>
+</div>

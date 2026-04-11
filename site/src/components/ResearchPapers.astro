@@ -1,0 +1,86 @@
+---
+import type { ResearchPaper } from '../lib/types';
+
+interface Props {
+  papers: ResearchPaper[];
+  totalCount: number;
+}
+
+const { papers, totalCount } = Astro.props;
+
+const top5 = papers.slice(0, 5);
+
+function studyTypeBadge(paper: any): { label: string; cls: string } | null {
+  if (!paper.study_type) return null;
+  const t = String(paper.study_type).toLowerCase();
+  if (t.includes('human') || t.includes('clinical') || t.includes('rct')) {
+    return { label: 'Human', cls: 'bg-emerald-500/[0.12] text-emerald-300 border border-emerald-500/25' };
+  }
+  if (t.includes('animal') || t.includes('rodent') || t.includes('rat') || t.includes('mouse')) {
+    return { label: 'Animal', cls: 'bg-orange-500/[0.12] text-orange-300 border border-orange-500/25' };
+  }
+  if (t.includes('review') || t.includes('meta')) {
+    return { label: 'Review', cls: 'bg-blue-500/[0.12] text-blue-300 border border-blue-500/25' };
+  }
+  return { label: paper.study_type, cls: 'bg-slate-500/[0.08] text-slate-400 border border-slate-500/20' };
+}
+
+function formatYear(date: string | null): string {
+  if (!date) return '';
+  return new Date(date).getFullYear().toString();
+}
+---
+
+<section class="glass-card p-6 sm:p-8">
+  <div class="flex items-center justify-between mb-5">
+    <h2 class="text-lg text-white" style="font-family: 'DM Serif Display', serif;">
+      {totalCount} Research Paper{totalCount !== 1 ? 's' : ''}
+    </h2>
+  </div>
+
+  {top5.length > 0 ? (
+    <ul class="space-y-5">
+      {top5.map(paper => {
+        const typeBadge = studyTypeBadge(paper as any);
+        const year = formatYear(paper.publication_date);
+        const pmid = paper.pubmed_id;
+        return (
+          <li class="border-t border-white/[0.06] pt-5 first:border-t-0 first:pt-0">
+            <a
+              href={paper.url ?? `https://pubmed.ncbi.nlm.nih.gov/${pmid}`}
+              target="_blank"
+              rel="noopener"
+              class="text-cyan-400 hover:text-cyan-300 font-medium text-sm leading-snug transition-colors duration-200"
+            >
+              {paper.title}
+            </a>
+            <div class="flex flex-wrap gap-2 mt-2.5 items-center">
+              {paper.journal && (
+                <span class="text-xs text-[#94a3b8] italic">{paper.journal}</span>
+              )}
+              {year && (
+                <span class="text-xs text-[#475569]">{year}</span>
+              )}
+              {typeBadge && (
+                <span class={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${typeBadge.cls}`}>
+                  {typeBadge.label}
+                </span>
+              )}
+              {paper.citation_count !== null && (
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-white/[0.05] text-[#e2e8f0] border border-white/[0.06]">
+                  {paper.citation_count} citations
+                </span>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  ) : (
+    <p class="text-[#64748b] text-sm">No research papers found.</p>
+  )}
+
+  {totalCount > 5 && (
+    <p class="text-xs text-[#475569] mt-5">Showing 5 of {totalCount} papers by citation count.</p>
+  )}
+</section>

@@ -1,0 +1,72 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getAllStates } from '../../lib/db';
+import type { State } from '../../lib/types';
+
+const states = await getAllStates() as State[];
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Peptide Therapy Clinics by State',
+  itemListElement: states.map((s, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    name: s.name,
+    url: new URL(`/clinics/${s.slug}/`, Astro.site).toString(),
+  })),
+};
+
+const totalClinics = states.reduce((sum, s) => sum + (s.clinic_count ?? 0), 0);
+---
+
+<Base
+  title="Find Peptide Therapy Clinics Near You | CheckPeptides"
+  description={`Browse ${totalClinics.toLocaleString()} peptide therapy clinics across ${states.length} states. Find a licensed peptide clinic near you.`}
+  schema={schema}
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <!-- Header -->
+    <div class="mb-8">
+      <nav aria-label="Breadcrumb" class="mb-4">
+        <ol class="flex items-center gap-1.5 text-sm text-slate-400">
+          <li><a href="/" class="hover:text-teal-400 transition-colors">Home</a></li>
+          <li><svg class="w-3.5 h-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg></li>
+          <li><span class="text-slate-200 font-medium">Clinics</span></li>
+        </ol>
+      </nav>
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-100 mb-3">Find Peptide Therapy Clinics Near You</h1>
+      <p class="text-slate-400 text-lg">
+        {totalClinics.toLocaleString()} clinics across {states.length} states. Find a licensed provider offering peptide therapy treatments.
+      </p>
+    </div>
+
+    <!-- State grid -->
+    {states.length > 0 ? (
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+        {states.map(state => (
+          <a
+            href={`/clinics/${state.slug}/`}
+            class="group bg-slate-800 border border-slate-700 hover:border-teal-500 rounded-xl p-4 transition-colors text-center"
+          >
+            <p class="font-semibold text-slate-100 group-hover:text-teal-400 transition-colors text-sm leading-snug mb-1">{state.name}</p>
+            <p class="text-xs text-slate-500">{state.clinic_count} clinic{state.clinic_count !== 1 ? 's' : ''}</p>
+          </a>
+        ))}
+      </div>
+    ) : (
+      <div class="bg-slate-800 border border-slate-700 rounded-xl p-12 text-center">
+        <p class="text-slate-400">No clinic data available yet.</p>
+      </div>
+    )}
+
+    <!-- CTA -->
+    <div class="mt-12 bg-slate-800 border border-slate-700 rounded-xl p-8 text-center">
+      <h2 class="text-xl font-semibold text-slate-100 mb-2">Can't find your city?</h2>
+      <p class="text-slate-400 mb-4">Search all clinics, peptides, and vendors in one place.</p>
+      <a href="/check/" class="inline-block px-6 py-3 bg-teal-600 hover:bg-teal-500 text-white font-semibold rounded-lg transition-colors">
+        Search the Database →
+      </a>
+    </div>
+  </div>
+</Base>
