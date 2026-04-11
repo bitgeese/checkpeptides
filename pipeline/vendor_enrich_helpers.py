@@ -88,3 +88,105 @@ def detect_operational_status(
         return "rebranded", f"redirected from {orig_domain} to {final_domain}"
 
     return "live", None
+
+
+from bs4 import BeautifulSoup
+from urllib.parse import urljoin
+
+COA_LINK_REGEX = re.compile(r"(?i)(coa|certificate.{0,5}analysis|lab.?results|third.?party.?test)")
+COA_PDF_REGEX = re.compile(r"(?i)(coa|lab|third.?party)")
+
+COUNTRY_ALIASES = {
+    "US": ["united states", "usa", r"\bus\b", "america"],
+    "UK": ["united kingdom", r"\buk\b", "britain", "england"],
+    "Canada": ["canada"],
+    "EU": ["european union", r"\beu\b", "europe"],
+    "Australia": ["australia"],
+    "Germany": ["germany"],
+    "France": ["france"],
+    "Netherlands": ["netherlands"],
+    "Switzerland": ["switzerland"],
+    "Japan": ["japan"],
+    "New Zealand": ["new zealand"],
+    "Singapore": ["singapore"],
+}
+
+KNOWN_LABS = [
+    "Janoshik",
+    "Kappa Bio",
+    "Simec",
+    "Peak Chromatography",
+    "Auxilium Bio",
+    "KBPure",
+    "HPLC Labs",
+]
+
+PRICE_REGEX = re.compile(r"\$(\d{1,5}(?:\.\d{2})?)")
+PRODUCT_CLASS_REGEX = re.compile(r"(?i)(product|item|card)")
+
+
+def extract_coa_info(html: str, base_url: str) -> dict:
+    """Return {'coa_url': str|None, 'coa_pdf_count': int}."""
+    soup = BeautifulSoup(html, "html.parser")
+    coa_url = None
+    pdf_count = 0
+
+    for a in soup.find_all("a", href=True):
+        href = a["href"]
+        text = (a.get_text() or "").strip()
+        combined = f"{href} {text}"
+
+        if href.lower().endswith(".pdf") and COA_PDF_REGEX.search(combined):
+            pdf_count += 1
+            continue
+
+        if COA_LINK_REGEX.search(combined) and coa_url is None:
+            coa_url = urljoin(base_url, href)
+
+    return {"coa_url": coa_url, "coa_pdf_count": pdf_count}
+
+
+def extract_shipping_countries(html: str) -> list[str]:
+    """Return a deduped list of recognized country codes/names."""
+    html_lower = html.lower()
+    found = []
+    for code, patterns in COUNTRY_ALIASES.items():
+        for pattern in patterns:
+            if re.search(pattern, html_lower):
+                if code not in found:
+                    found.append(code)
+                break
+    return found
+
+
+def extract_price_range(html: str) -> dict:
+    """Return {'min': float|None, 'max': float|None}.
+
+    Scoped to elements whose class attribute suggests product/item/card.
+    Discards outliers below $5 or above $5000. Requires at least 2 valid prices.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    prices: list[float] = []
+
+    for elem in soup.find_all(class_=PRODUCT_CLASS_REGEX):
+        text = elem.get_text(separator=" ")
+        for match in PRICE_REGEX.finditer(text):
+            try:
+                value = float(match.group(1))
+                if 5.0 <= value <= 5000.0:
+                    prices.append(value)
+            except ValueError:
+                continue
+
+    if len(prices) < 2:
+        return {"min": None, "max": None}
+
+    return {"min": min(prices), "max": max(prices)}
+
+
+def extract_lab_partner(html: str) -> str | None:
+    """Return the first matching lab name from KNOWN_LABS, or None."""
+    for lab in KNOWN_LABS:
+        if re.search(re.escape(lab), html, re.IGNORECASE):
+            return lab
+    return None
