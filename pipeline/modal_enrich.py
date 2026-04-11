@@ -407,3 +407,66 @@ def weekly_monitor():
 
     _send_telegram("\n".join(lines))
     return {"affiliate": len(affiliate_events), "direct": len(direct_events)}
+
+
+# ─── monthly_vendor_refresh ──────────────────────────────────────────────────
+
+@app.function(
+    image=image,
+    secrets=SECRETS,
+    timeout=600,
+    schedule=modal.Cron("0 6 1 * *"),
+)
+def monthly_vendor_refresh():
+    """Re-enrich all vendors, then post a Telegram digest of changes detected this run."""
+    import psycopg2
+
+    conn = psycopg2.connect(os.environ["SUPABASE_URL"])
+    with conn.cursor() as cur:
+        cur.execute("SELECT slug FROM vendors ORDER BY slug")
+        slugs = [r[0] for r in cur.fetchall()]
+
+    print(f"Refreshing {len(slugs)} vendors...")
+    list(enrich_vendor.map(slugs))
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """SELECT v.slug, v.name, l.field_changed, l.old_value, l.new_value
+                 FROM vendor_research_log l
+                 JOIN vendors v ON v.id = l.vendor_id
+                WHERE l.run_at >= NOW() - INTERVAL '1 day'
+                  AND l.detected_by = 'enrich_vendor'
+                ORDER BY v.slug, l.field_changed"""
+        )
+        diff_rows = cur.fetchall()
+    conn.close()
+
+    went_down: list[str] = []
+    other_changes: list[tuple] = []
+
+    for slug, name, field, old, new in diff_rows:
+        if field == "operational_status" and old == "live" and new != "live":
+            went_down.append(f"⚠️ *{name}* flipped to `{new}` ({old} → {new})")
+        else:
+            other_changes.append((slug, name, field, old, new))
+
+    lines = ["🔄 *Monthly vendor refresh*", f"Vendors processed: {len(slugs)}", ""]
+
+    if went_down:
+        lines.append("*Vendors went down:*")
+        lines.extend(went_down)
+        lines.append("")
+
+    if other_changes:
+        lines.append(f"*Other changes ({len(other_changes)}):*")
+        for slug, name, field, old, new in other_changes[:30]:
+            old_str = (str(old) or "∅")[:40]
+            new_str = (str(new) or "∅")[:40]
+            lines.append(f"• {name} / `{field}`: {old_str} → {new_str}")
+        if len(other_changes) > 30:
+            lines.append(f"_...and {len(other_changes) - 30} more_")
+    elif not went_down:
+        lines.append("_No changes detected._")
+
+    _send_telegram("\n".join(lines))
+    return {"processed": len(slugs), "changes": len(diff_rows), "went_down": len(went_down)}
