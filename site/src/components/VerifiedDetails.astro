@@ -1,0 +1,134 @@
+---
+import type { Vendor } from '../lib/types';
+
+interface Props {
+  vendor: Vendor;
+}
+
+const { vendor } = Astro.props;
+
+const hasCoa = !!vendor.coa_url;
+const hasLab = !!vendor.lab_partner;
+const hasShipping = vendor.shipping_countries && vendor.shipping_countries.length > 0;
+const hasPrice = vendor.price_range_min_usd != null && vendor.price_range_max_usd != null;
+const anyData = hasCoa || hasLab || hasShipping || hasPrice;
+
+const enrichedDate = vendor.last_enriched_at
+  ? new Date(vendor.last_enriched_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' })
+  : null;
+
+function priceFmt(n: number | null): string {
+  if (n == null) return '';
+  return n >= 100 ? `$${Math.round(n)}` : `$${n.toFixed(n % 1 === 0 ? 0 : 2)}`;
+}
+---
+
+{anyData && (
+  <section
+    class="relative bg-[#0d1220]/90 border border-white/[0.05]"
+    aria-labelledby="verified-details-heading"
+  >
+    <!-- Header strip: label + hairline separator -->
+    <header class="flex items-center gap-3 px-5 pt-4 pb-3 border-b border-white/[0.05]">
+      <span
+        id="verified-details-heading"
+        class="text-[10px] uppercase tracking-[0.22em] text-slate-400 font-semibold"
+        style="font-family: 'IBM Plex Mono', monospace;"
+      >
+        Verified Details
+      </span>
+      <span class="flex-1 h-px bg-gradient-to-r from-white/[0.05] to-transparent" aria-hidden="true"></span>
+      {enrichedDate && (
+        <span
+          class="text-[9px] text-slate-600 tracking-wider"
+          style="font-family: 'IBM Plex Mono', monospace;"
+        >
+          {enrichedDate}
+        </span>
+      )}
+    </header>
+
+    <!-- Spec rows: datasheet treatment -->
+    <dl class="divide-y divide-white/[0.04]">
+      {hasLab && (
+        <div class="flex items-baseline gap-4 px-5 py-3">
+          <dt
+            class="shrink-0 w-[88px] text-[10px] uppercase tracking-[0.14em] text-slate-500"
+            style="font-family: 'IBM Plex Mono', monospace;"
+          >
+            Lab
+          </dt>
+          <dd class="flex-1 text-sm text-slate-100" style="font-family: 'IBM Plex Mono', monospace;">
+            {vendor.lab_partner}
+          </dd>
+        </div>
+      )}
+
+      {hasCoa && (
+        <div class="flex items-baseline gap-4 px-5 py-3">
+          <dt
+            class="shrink-0 w-[88px] text-[10px] uppercase tracking-[0.14em] text-slate-500"
+            style="font-family: 'IBM Plex Mono', monospace;"
+          >
+            COA
+          </dt>
+          <dd class="flex-1 text-sm">
+            <a
+              href={vendor.coa_url!}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[#7dd3c0] hover:text-[#5eead4] border-b border-[#7dd3c0]/30 hover:border-[#5eead4]/70 pb-0.5 transition-colors"
+              style="font-family: 'IBM Plex Sans', sans-serif;"
+            >
+              View certificate
+            </a>
+            {vendor.coa_pdf_count != null && vendor.coa_pdf_count > 0 && (
+              <span
+                class="ml-2 text-[10px] text-slate-600 tracking-wide"
+                style="font-family: 'IBM Plex Mono', monospace;"
+              >
+                · {vendor.coa_pdf_count} PDF{vendor.coa_pdf_count !== 1 ? 's' : ''}
+              </span>
+            )}
+          </dd>
+        </div>
+      )}
+
+      {hasShipping && (
+        <div class="flex items-baseline gap-4 px-5 py-3">
+          <dt
+            class="shrink-0 w-[88px] text-[10px] uppercase tracking-[0.14em] text-slate-500"
+            style="font-family: 'IBM Plex Mono', monospace;"
+          >
+            Distribution
+          </dt>
+          <dd class="flex-1 text-sm text-slate-200 leading-snug" style="font-family: 'IBM Plex Mono', monospace;">
+            {vendor.shipping_countries!.join(' · ')}
+          </dd>
+        </div>
+      )}
+
+      {hasPrice && (
+        <div class="flex items-baseline gap-4 px-5 py-3">
+          <dt
+            class="shrink-0 w-[88px] text-[10px] uppercase tracking-[0.14em] text-slate-500"
+            style="font-family: 'IBM Plex Mono', monospace;"
+          >
+            Price Range
+          </dt>
+          <dd class="flex-1 text-sm text-slate-200 tabular-nums" style="font-family: 'IBM Plex Mono', monospace;">
+            {priceFmt(vendor.price_range_min_usd)}
+            <span class="mx-1 text-slate-600">–</span>
+            {priceFmt(vendor.price_range_max_usd)}
+            <span class="ml-1.5 text-[10px] text-slate-600">USD</span>
+          </dd>
+        </div>
+      )}
+    </dl>
+
+    <!-- Footnote strip -->
+    <footer class="px-5 pt-2 pb-3 text-[9px] text-slate-600 tracking-wide italic">
+      Data extracted from the vendor's published materials. Verify batch-specific certificates independently.
+    </footer>
+  </section>
+)}

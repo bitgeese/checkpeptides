@@ -1,0 +1,96 @@
+---
+import type { Vendor } from '../lib/types';
+import { getVendorCTA } from '../lib/affiliate-links';
+
+interface Props {
+  vendor: Vendor;
+  location: string;
+}
+
+const { vendor, location } = Astro.props;
+const cta = getVendorCTA(vendor);
+
+const domainLabel = (() => {
+  if (!cta.href) return '';
+  try {
+    return new URL(cta.href).hostname.replace(/^www\./, '');
+  } catch {
+    return cta.href;
+  }
+})();
+---
+
+{cta.showCta && cta.tier === 1 && (
+  <div class="group relative">
+    <!-- SPONSORED micro-label, small caps, gold -->
+    <div class="flex items-center gap-2 mb-2">
+      <span
+        class="h-1 w-1 rounded-full bg-[#d4a706] shadow-[0_0_6px_rgba(212,167,6,0.8)]"
+        aria-hidden="true"
+      ></span>
+      <span
+        class="text-[10px] font-semibold tracking-[0.18em] text-[#d4a706] uppercase"
+        style="font-family: 'IBM Plex Mono', monospace;"
+      >
+        Sponsored · Affiliate
+      </span>
+    </div>
+
+    <!-- Primary button: solid slate with gold ring + soft gold glow -->
+    <a
+      href={cta.href}
+      target="_blank"
+      rel={cta.rel}
+      class="relative block w-full px-5 py-3.5 bg-[#1a2033] hover:bg-[#1f2638] border border-[#d4a706]/30 hover:border-[#d4a706]/60 rounded-md transition-all duration-200 overflow-hidden"
+      style="box-shadow: 0 0 24px rgba(212, 167, 6, 0.08), inset 0 1px 0 rgba(255,255,255,0.03);"
+      data-plausible-event-name={cta.trackEvent}
+      data-plausible-event-program={cta.program}
+      data-plausible-event-location={location}
+    >
+      <!-- Inner gold glow on hover -->
+      <span
+        class="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
+        style="background: radial-gradient(ellipse at 50% 100%, rgba(212, 167, 6, 0.12), transparent 60%);"
+        aria-hidden="true"
+      ></span>
+
+      <span class="relative flex items-baseline justify-between gap-3">
+        <span class="text-base font-medium text-slate-100 tracking-tight" style="font-family: 'IBM Plex Sans', sans-serif;">
+          Shop at {vendor.name}
+        </span>
+        <span class="text-sm text-[#d4a706]/80 group-hover:text-[#d4a706] transition-colors" style="font-family: 'IBM Plex Mono', monospace;">→</span>
+      </span>
+
+      {domainLabel && (
+        <span class="relative block mt-1 text-[11px] text-slate-500 tracking-wide" style="font-family: 'IBM Plex Mono', monospace;">
+          {domainLabel}
+        </span>
+      )}
+    </a>
+
+    <!-- Fine print: commission honesty, reads like a citation -->
+    <p class="mt-2 text-[10px] text-slate-500 leading-relaxed tracking-wide">
+      Commission link. Does not affect trust score.
+    </p>
+  </div>
+)}
+
+{cta.showCta && cta.tier === 2 && (
+  <a
+    href={cta.href}
+    target="_blank"
+    rel={cta.rel}
+    class="group inline-flex items-baseline gap-2 text-[#7dd3c0] hover:text-[#5eead4] transition-colors duration-150"
+    data-plausible-event-name={cta.trackEvent}
+    data-plausible-event-program={cta.program}
+    data-plausible-event-location={location}
+  >
+    <span
+      class="text-sm border-b border-[#7dd3c0]/30 group-hover:border-[#5eead4]/70 pb-0.5 transition-colors"
+      style="font-family: 'IBM Plex Sans', sans-serif;"
+    >
+      Visit {domainLabel || 'website'}
+    </span>
+    <span class="text-xs opacity-70" style="font-family: 'IBM Plex Mono', monospace;">→</span>
+  </a>
+)}
