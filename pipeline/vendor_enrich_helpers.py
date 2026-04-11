@@ -125,7 +125,11 @@ PRODUCT_CLASS_REGEX = re.compile(r"(?i)(product|item|card)")
 
 
 def extract_coa_info(html: str, base_url: str) -> dict:
-    """Return {'coa_url': str|None, 'coa_pdf_count': int}."""
+    """Return {'coa_url': str|None, 'coa_pdf_count': int}.
+
+    The matched URL must resolve to a real path (not the domain root) to
+    avoid false positives from homepage anchors with empty hrefs.
+    """
     soup = BeautifulSoup(html, "html.parser")
     coa_url = None
     pdf_count = 0
@@ -145,7 +149,10 @@ def extract_coa_info(html: str, base_url: str) -> dict:
             continue
 
         if COA_LINK_REGEX.search(combined) and coa_url is None:
-            coa_url = urljoin(base_url, href)
+            resolved = urljoin(base_url, href)
+            resolved_path = urlparse(resolved).path
+            if resolved_path and resolved_path not in ("/", ""):
+                coa_url = resolved
 
     return {"coa_url": coa_url, "coa_pdf_count": pdf_count}
 

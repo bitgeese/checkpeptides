@@ -201,7 +201,8 @@ def enrich_vendor(slug: str) -> dict:
             cur.execute(
                 """SELECT id, website, operational_status, coa_url, coa_pdf_count,
                           shipping_countries, shipping_policy_url,
-                          price_range_min_usd, price_range_max_usd, lab_partner
+                          price_range_min_usd, price_range_max_usd, lab_partner,
+                          shut_down_verified_at
                      FROM vendors WHERE slug = %s""",
                 (slug,),
             )
@@ -211,10 +212,18 @@ def enrich_vendor(slug: str) -> dict:
                 return result
 
             (vendor_id, website, old_status, old_coa_url, old_coa_count,
-             old_ship_countries, old_ship_url, old_price_min, old_price_max, old_lab) = row
+             old_ship_countries, old_ship_url, old_price_min, old_price_max, old_lab,
+             curator_verified_at) = row
 
             if not website:
                 result["error"] = "no website on record"
+                return result
+
+            # If a curator has hand-verified this vendor's state (via vendors-affiliate.yml),
+            # respect it: skip enrichment entirely. The monthly refresh relies on the curator
+            # re-verifying after changes are flagged in vendor_research_log.
+            if curator_verified_at is not None:
+                result["changes"]["skipped"] = f"curator-verified at {curator_verified_at}"
                 return result
 
             home_html, http_status, final_url = _fetch(website)
@@ -232,8 +241,16 @@ def enrich_vendor(slug: str) -> dict:
                 result["changes"]["operational_status"] = new_status
                 return result
 
+            from urllib.parse import urlparse as _urlparse
+
             coa_info = extract_coa_info(home_html, final_url)
             coa_page_url, coa_html = _fetch_first_200(website, ENRICH_PATHS["coa"])
+            # Reject fallback URLs that redirected to the domain root — those are
+            # not real COA pages, they're silent redirects on 404.
+            if coa_page_url:
+                fb_path = _urlparse(coa_page_url).path
+                if not fb_path or fb_path in ("/", ""):
+                    coa_page_url = None
             if coa_page_url and not coa_info["coa_url"]:
                 coa_info["coa_url"] = coa_page_url
                 page_extract = extract_coa_info(coa_html, coa_page_url)
@@ -461,7 +478,6 @@ def weekly_monitor():
     image=image,
     secrets=SECRETS,
     timeout=600,
-    schedule=modal.Cron("0 6 1 * *"),
 )
 def monthly_vendor_refresh():
     """Re-enrich all vendors, then post a Telegram digest of changes detected this run."""

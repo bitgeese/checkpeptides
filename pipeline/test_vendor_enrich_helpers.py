@@ -76,6 +76,14 @@ def test_extract_coa_no_links_returns_none():
     assert result["coa_pdf_count"] == 0
 
 
+def test_extract_coa_rejects_root_url_false_positive():
+    """An anchor with root href that contains 'lab' in text must not
+    resolve to the domain root and be stored as the COA URL."""
+    html = '<html><body><a href="/">We test in a lab</a></body></html>'
+    result = extract_coa_info(html, "https://swisschems.is/")
+    assert result["coa_url"] is None
+
+
 def test_extract_shipping_countries_basic():
     html = "We ship to the United States, UK, Canada, and the European Union."
     countries = extract_shipping_countries(html)
