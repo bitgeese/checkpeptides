@@ -64,7 +64,7 @@ npx wrangler pages deploy site/dist --project-name=checkpeptides
 | `enrich_vendor` | on-demand | Per-vendor parallel enrichment (max 15 containers, 300s, 2 retries). Skips vendors with `shut_down_verified_at` set — curator YAML wins over runtime detection. |
 | `load_affiliate_config` | on-demand | Reads `pipeline/vendors-affiliate.yml` and upserts into vendors table. Run after editing the YAML. |
 | `weekly_monitor` | `0 8 * * 1` (Mon 8am UTC) | Plausible v2 API pull of `Outbound: Vendor Affiliate` + `Outbound: Vendor Direct` events → Telegram digest. |
-| `monthly_vendor_refresh` | on-demand | Re-run `enrich_vendor` for all vendors, post diff digest to Telegram. Not scheduled — Modal free tier capped at 5 cron jobs, SupplementChecker already uses 4. Run manually or wire a GitHub Actions cron. |
+| `monthly_vendor_refresh` | on-demand | Re-run `enrich_vendor` for all vendors, post diff digest to Telegram. Not scheduled — *Modal Starter plan caps scheduled functions at 5 across the account (confirmed by deploy error 2026-04-11). Account currently runs 5 crons total (SC 4 + CP 1). Adding more requires dropping one or moving to HTTP-trigger hybrid like niejedzie.pl — see `projects/pkp-delay-tracker/niejedzie/pipeline/`.* |
 
 ### Manual commands
 
