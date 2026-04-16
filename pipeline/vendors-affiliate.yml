@@ -16,6 +16,7 @@ swiss-chems:
   affiliate_tier: 1
   program_type: direct
   affiliate_url: "https://swisschems.is/ref/6647/"
+  product_ref_param: "?ref=6647"
   commission_rate: "20%"
   commission_notes: "20% on referral links, 10% on coupon codes. PPC on brand name banned. Approved 2026-04-13."
   signup_url: "https://swisschems.is/affiliate-program/"
@@ -24,6 +25,7 @@ behemoth-labz:
   affiliate_tier: 1
   program_type: direct
   affiliate_url: "https://behemothlabz.com/aff/231/"
+  product_ref_param: "?ref=231"
   commission_rate: "7-20%"
   commission_notes: "7% passive, 15% active promotion, 20% on performance. Application-based. Active since 2014. Approved 2026-04-13."
   signup_url: "https://behemothlabz.com/affiliate-area/"
