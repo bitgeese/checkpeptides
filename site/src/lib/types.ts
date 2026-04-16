@@ -147,6 +147,29 @@ export interface Vendor {
   price_range_max_usd: number | null;
   lab_partner: string | null;
   last_enriched_at: string | null;
+  // Partner-mode merchandising (added by migration 004_vendor_products.sql)
+  deal_copy: string | null;
+  product_ref_param: string | null;
+  trustpilot_rating: number | null;
+  trustpilot_count: number | null;
+  trustpilot_quote: string | null;
+  bbb_rating: string | null;
+  bbb_accreditation: boolean | null;
+}
+
+export interface VendorProduct {
+  id: number;
+  vendor_id: number;
+  slug: string;
+  name: string;
+  url: string;
+  price_usd: number | null;
+  dose_mg: number | null;
+  in_stock: boolean;
+  raw_category: string | null;
+  last_seen_at: string;
+  scraper_version: string;
+  created_at: string;
 }
 
 export interface VendorReputation {
