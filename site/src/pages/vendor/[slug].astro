@@ -6,8 +6,20 @@ import VendorCTA from '../../components/VendorCTA.astro';
 import OperationalStatusBanner from '../../components/OperationalStatusBanner.astro';
 import VerifiedDetails from '../../components/VerifiedDetails.astro';
 import AffiliateProgramCard from '../../components/AffiliateProgramCard.astro';
-import { getAllVendors, getVendorBySlug, getReputationForVendor } from '../../lib/db';
-import type { Vendor, VendorReputation } from '../../lib/types';
+import PartnerHeroCTA from '../../components/partner/PartnerHeroCTA.astro';
+import WhyBuyBlock from '../../components/partner/WhyBuyBlock.astro';
+import FeaturedProducts from '../../components/partner/FeaturedProducts.astro';
+import ReputationAggregate from '../../components/partner/ReputationAggregate.astro';
+import PartnerComparison from '../../components/partner/PartnerComparison.astro';
+import PartnerBottomCTA from '../../components/partner/PartnerBottomCTA.astro';
+import {
+  getAllVendors,
+  getVendorBySlug,
+  getReputationForVendor,
+  getProductsForVendor,
+  getTier1Partners,
+} from '../../lib/db';
+import type { Vendor, VendorReputation, VendorProduct } from '../../lib/types';
 
 export async function getStaticPaths() {
   const vendors = await getAllVendors() as Vendor[];
@@ -19,6 +31,20 @@ const vendor = await getVendorBySlug(slug!) as Vendor;
 if (!vendor) return Astro.redirect('/404');
 
 const reputation = await getReputationForVendor(vendor.id) as VendorReputation[];
+
+const isPartnerMode =
+  vendor.affiliate_tier === 1 &&
+  vendor.affiliate_url != null &&
+  !vendor.affiliate_url.includes('REPLACE_ME') &&
+  (vendor.operational_status == null || vendor.operational_status === 'live');
+
+const products = isPartnerMode
+  ? (await getProductsForVendor(vendor.id, 12)) as VendorProduct[]
+  : [];
+
+const otherPartners = isPartnerMode
+  ? ((await getTier1Partners()) as Vendor[]).filter(p => p.id !== vendor.id)
+  : [];
 
 const v = vendor as any;
 const transparencyScore = v.transparency_score ?? null;
@@ -81,6 +107,10 @@ const pageDescription = `${vendor.name} trust score: ${vendor.trust_score ?? 'N/
     <Breadcrumb items={breadcrumbItems} />
 
     <OperationalStatusBanner vendor={vendor} />
+
+    <PartnerHeroCTA vendor={vendor} />
+    <WhyBuyBlock vendor={vendor} />
+    <FeaturedProducts vendor={vendor} products={products} />
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <!-- Main content -->
@@ -167,8 +197,9 @@ const pageDescription = `${vendor.name} trust score: ${vendor.trust_score ?? 'N/
           </div>
         )}
 
-        <!-- Reputation sources -->
-        {reputation.length > 0 && (
+        <!-- Reputation: partner-mode aggregate, or legacy quote section for tier-2 -->
+        {isPartnerMode && <ReputationAggregate vendor={vendor} />}
+        {!isPartnerMode && reputation.length > 0 && (
           <div class="bg-slate-800 border border-slate-700 rounded-xl p-6">
             <h2 class="text-lg font-semibold text-slate-100 mb-4">Community & Platform Ratings</h2>
             <div class="space-y-4">
@@ -262,9 +293,11 @@ const pageDescription = `${vendor.name} trust score: ${vendor.trust_score ?? 'N/
             )}
           </dl>
 
-          <div class="mt-5">
-            <VendorCTA vendor={vendor} location="vendor-page" />
-          </div>
+          {!isPartnerMode && (
+            <div class="mt-5">
+              <VendorCTA vendor={vendor} location="vendor-page" />
+            </div>
+          )}
         </div>
 
         <!-- Verified details — spec-sheet card -->
@@ -278,5 +311,8 @@ const pageDescription = `${vendor.name} trust score: ${vendor.trust_score ?? 'N/
         </div>
       </div>
     </div>
+
+    <PartnerComparison vendor={vendor} otherPartners={otherPartners} />
+    <PartnerBottomCTA vendor={vendor} />
   </div>
 </Base>
