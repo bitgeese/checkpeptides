@@ -29,6 +29,7 @@ image = (
         "requests>=2.31",
         "beautifulsoup4>=4.12",
         "pyyaml>=6.0",
+        "pydantic>=2.0",
     )
     .add_local_file(
         local_path="vendor_enrich_helpers.py",
@@ -37,6 +38,10 @@ image = (
     .add_local_file(
         local_path="vendors-affiliate.yml",
         remote_path="/root/vendors-affiliate.yml",
+    )
+    .add_local_dir(
+        local_path="vendor_product_scrapers",
+        remote_path="/root/vendor_product_scrapers",
     )
 )
 
@@ -79,6 +84,10 @@ def load_affiliate_config() -> dict:
         "affiliate_tier", "program_type", "affiliate_url", "commission_rate",
         "commission_notes", "signup_url", "operational_status",
         "shut_down_reason", "shut_down_verified_at",
+        # Partner-mode merchandising (added 2026-04-16)
+        "deal_copy", "product_ref_param",
+        "trustpilot_rating", "trustpilot_count", "trustpilot_quote",
+        "bbb_rating", "bbb_accreditation",
     )
 
     warnings: list[str] = []
@@ -430,25 +439,133 @@ def _plausible_totals(site_id: str, period: str = "7d") -> dict:
     return {"visitors": 0, "pageviews": 0}
 
 
+# ─── scrape_vendor_products ─────────────────────────────────────────────────
+
+TIER1_SLUGS = (
+    "swiss-chems",
+    "behemoth-labz",
+    "limitless-life-nootropics",
+    "sports-technology-labs",
+)
+
+_SCRAPER_MODULE_BY_SLUG = {
+    "swiss-chems": "swiss_chems",
+    "behemoth-labz": "behemoth_labz",
+    "limitless-life-nootropics": "limitless_life",
+    "sports-technology-labs": "sports_tech_labs",
+}
+
+
+@app.function(image=image, secrets=SECRETS, timeout=300, retries=1)
+def scrape_vendor_products(slug: str) -> dict:
+    """Scrape one partner's product catalog and upsert into vendor_products.
+
+    Returns {'slug': str, 'scraped': int, 'in_stock': int, 'error': str|None}.
+    Never raises — errors are returned in the dict so .starmap across all 4
+    slugs never short-circuits on a single failure.
+    """
+    import importlib
+    import sys
+    import psycopg2
+
+    if "/root" not in sys.path:
+        sys.path.insert(0, "/root")
+
+    module_name = _SCRAPER_MODULE_BY_SLUG.get(slug)
+    if module_name is None:
+        return {"slug": slug, "scraped": 0, "in_stock": 0, "error": f"no scraper for {slug}"}
+
+    try:
+        mod = importlib.import_module(f"vendor_product_scrapers.{module_name}")
+        products = mod.scrape()
+        scraper_version = mod.SCRAPER_VERSION
+    except Exception as e:
+        return {"slug": slug, "scraped": 0, "in_stock": 0, "error": f"{type(e).__name__}: {e}"}
+
+    if not products:
+        return {"slug": slug, "scraped": 0, "in_stock": 0, "error": "0 products returned"}
+
+    conn = psycopg2.connect(os.environ["SUPABASE_URL"])
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM vendors WHERE slug = %s", (slug,))
+            row = cur.fetchone()
+            if row is None:
+                return {"slug": slug, "scraped": 0, "in_stock": 0, "error": f"vendor {slug} not found in DB"}
+            vendor_id = row[0]
+
+            scraped_slugs = [p.slug for p in products]
+            in_stock_count = 0
+
+            for p in products:
+                if p.in_stock:
+                    in_stock_count += 1
+                cur.execute(
+                    """INSERT INTO vendor_products
+                         (vendor_id, slug, name, url, price_usd, dose_mg, in_stock, raw_category, last_seen_at, scraper_version)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW(), %s)
+                       ON CONFLICT (vendor_id, slug) DO UPDATE SET
+                         name = EXCLUDED.name,
+                         url = EXCLUDED.url,
+                         price_usd = EXCLUDED.price_usd,
+                         dose_mg = EXCLUDED.dose_mg,
+                         in_stock = EXCLUDED.in_stock,
+                         raw_category = EXCLUDED.raw_category,
+                         last_seen_at = NOW(),
+                         scraper_version = EXCLUDED.scraper_version""",
+                    (vendor_id, p.slug, p.name, p.url, p.price_usd, p.dose_mg,
+                     p.in_stock, p.raw_category, scraper_version),
+                )
+
+            if scraped_slugs:
+                cur.execute(
+                    """UPDATE vendor_products
+                          SET in_stock = FALSE
+                        WHERE vendor_id = %s
+                          AND slug <> ALL(%s)
+                          AND in_stock = TRUE""",
+                    (vendor_id, scraped_slugs),
+                )
+
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"slug": slug, "scraped": len(products), "in_stock": in_stock_count, "error": None}
+
+
 @app.function(
     image=image,
     secrets=SECRETS + [modal.Secret.from_name("plausible-monitor")],
-    timeout=120,
+    timeout=600,
     schedule=modal.Cron("0 8 * * 1"),
 )
 def weekly_monitor():
-    """Pull Plausible affiliate click events, post weekly summary to Telegram."""
+    """Scrape partner product catalogs + pull Plausible events; post weekly summary to Telegram."""
     site_id = "checkpeptides.com"
 
+    # 1. Scrape all 4 partner catalogs in parallel
+    scrape_results = list(scrape_vendor_products.map(TIER1_SLUGS))
+
+    # 2. Plausible pulls
     totals = _plausible_totals(site_id, "7d")
     affiliate_events = _plausible_events(site_id, "Outbound: Vendor Affiliate", "7d")
     direct_events = _plausible_events(site_id, "Outbound: Vendor Direct", "7d")
+    hero_events = _plausible_events(site_id, "Outbound: Vendor Hero CTA", "7d")
+    product_events = _plausible_events(site_id, "Outbound: Vendor Product", "7d")
 
     lines = [
         "📊 *CheckPeptides — Weekly Report*",
         f"👥 Traffic: {totals['visitors']:,} visitors, {totals['pageviews']:,} pageviews",
         "",
+        "*Partner catalogs (fresh scrape):*",
     ]
+    for r in scrape_results:
+        if r.get("error"):
+            lines.append(f"• `{r['slug']}`: ❌ {r['error']}")
+        else:
+            lines.append(f"• `{r['slug']}`: {r['in_stock']}/{r['scraped']} in stock")
+    lines.append("")
 
     if affiliate_events:
         lines.append("*Tier-1 affiliate clicks (7d):*")
@@ -457,6 +574,9 @@ def weekly_monitor():
     else:
         lines.append("*Tier-1 affiliate clicks (7d):* none")
 
+    hero_total = sum(r.get("events", 0) for r in hero_events) if hero_events else 0
+    product_total = sum(r.get("events", 0) for r in product_events) if product_events else 0
+    lines.append(f"  _split:_ hero {hero_total} · product cards {product_total}")
     lines.append("")
 
     if direct_events:
@@ -469,7 +589,12 @@ def weekly_monitor():
         lines.append("*Tier-2 direct clicks (7d):* none")
 
     _send_telegram("\n".join(lines))
-    return {"affiliate": len(affiliate_events), "direct": len(direct_events)}
+    return {
+        "affiliate": len(affiliate_events),
+        "direct": len(direct_events),
+        "scraped": sum(r.get("scraped", 0) for r in scrape_results),
+        "scrape_errors": sum(1 for r in scrape_results if r.get("error")),
+    }
 
 
 # ─── monthly_vendor_refresh ──────────────────────────────────────────────────
