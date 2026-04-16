@@ -1,0 +1,68 @@
+---
+import type { Vendor } from '../../lib/types';
+
+interface Props {
+  vendor: Vendor;
+}
+
+const { vendor } = Astro.props;
+
+const isPartnerMode =
+  vendor.affiliate_tier === 1 &&
+  vendor.affiliate_url != null &&
+  !vendor.affiliate_url.includes('REPLACE_ME');
+
+const hasTrustpilot = vendor.trustpilot_rating != null && vendor.trustpilot_count != null;
+const hasBBB = !!vendor.bbb_rating;
+const anyCard = hasTrustpilot || hasBBB;
+---
+
+{isPartnerMode && anyCard && (
+  <section class="mb-6 bg-slate-800 border border-slate-700 rounded-xl p-6">
+    <h2 class="text-lg font-semibold text-slate-100 mb-4" style="font-family: 'IBM Plex Sans', sans-serif;">
+      Platform Ratings
+    </h2>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {hasTrustpilot && (
+        <div class="bg-[#0d1220]/70 border border-emerald-700/40 p-4">
+          <div class="flex items-baseline gap-2 mb-2">
+            <span class="shrink-0 px-2 py-0.5 bg-emerald-900/40 text-emerald-300 border border-emerald-700 rounded text-xs font-medium">Trustpilot</span>
+            <span class="text-xl text-emerald-300 tabular-nums" style="font-family: 'IBM Plex Mono', monospace;">
+              {Number(vendor.trustpilot_rating).toFixed(1)}★
+            </span>
+            <span class="text-xs text-slate-500">
+              ({vendor.trustpilot_count!.toLocaleString()} reviews)
+            </span>
+          </div>
+          {vendor.trustpilot_quote && (
+            <p class="text-sm text-slate-400 italic leading-relaxed mt-2">
+              "{vendor.trustpilot_quote}"
+            </p>
+          )}
+        </div>
+      )}
+
+      {hasBBB && (
+        <div class="bg-[#0d1220]/70 border border-blue-700/40 p-4">
+          <div class="flex items-baseline gap-2 mb-2">
+            <span class="shrink-0 px-2 py-0.5 bg-blue-900/40 text-blue-300 border border-blue-700 rounded text-xs font-medium">BBB</span>
+            <span class="text-xl text-blue-300" style="font-family: 'IBM Plex Mono', monospace;">
+              {vendor.bbb_rating}
+            </span>
+            {vendor.bbb_accreditation && (
+              <span class="text-xs text-blue-400">· Accredited</span>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+
+    {vendor.reddit_mentions != null && vendor.reddit_mentions > 0 && (
+      <p class="mt-4 text-xs text-slate-500 leading-relaxed">
+        <span class="text-orange-400">Reddit:</span> {vendor.reddit_mentions} mentions tracked
+        {vendor.reddit_sentiment && <span class="ml-1 capitalize">({vendor.reddit_sentiment} sentiment)</span>}
+      </p>
+    )}
+  </section>
+)}

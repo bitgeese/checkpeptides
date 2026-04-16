@@ -1,0 +1,94 @@
+---
+import type { Vendor } from '../../lib/types';
+
+interface Props {
+  vendor: Vendor;
+  otherPartners: Vendor[];
+}
+
+const { vendor, otherPartners } = Astro.props;
+
+const isPartnerMode =
+  vendor.affiliate_tier === 1 &&
+  vendor.affiliate_url != null &&
+  !vendor.affiliate_url.includes('REPLACE_ME');
+
+function toNum(v: unknown): number | null {
+  if (v == null) return null;
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function priceFmt(min: unknown, max: unknown): string {
+  const lo = toNum(min);
+  const hi = toNum(max);
+  if (lo == null || hi == null) return '—';
+  const fmt = (n: number) => (n >= 100 ? `$${Math.round(n)}` : `$${n.toFixed(0)}`);
+  return `${fmt(lo)}–${fmt(hi)}`;
+}
+
+const rows = [vendor, ...otherPartners.filter(p => p.id !== vendor.id)];
+---
+
+{isPartnerMode && rows.length > 1 && (
+  <section class="mb-6">
+    <h2 class="text-lg font-semibold text-slate-100 mb-4" style="font-family: 'IBM Plex Sans', sans-serif;">
+      Compare Partners
+    </h2>
+    <div class="bg-[#0d1220]/70 border border-white/[0.05] overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-white/[0.06]">
+            <th class="text-left px-4 py-2.5 text-[9px] tracking-[0.22em] uppercase text-slate-500 font-semibold" style="font-family: 'IBM Plex Mono', monospace;">Vendor</th>
+            <th class="text-center px-4 py-2.5 text-[9px] tracking-[0.22em] uppercase text-slate-500 font-semibold" style="font-family: 'IBM Plex Mono', monospace;">Trust</th>
+            <th class="text-center px-4 py-2.5 text-[9px] tracking-[0.22em] uppercase text-slate-500 font-semibold hidden sm:table-cell" style="font-family: 'IBM Plex Mono', monospace;">COA</th>
+            <th class="text-center px-4 py-2.5 text-[9px] tracking-[0.22em] uppercase text-slate-500 font-semibold hidden sm:table-cell" style="font-family: 'IBM Plex Mono', monospace;">3P</th>
+            <th class="text-left px-4 py-2.5 text-[9px] tracking-[0.22em] uppercase text-slate-500 font-semibold hidden md:table-cell" style="font-family: 'IBM Plex Mono', monospace;">Price Range</th>
+            <th class="text-right px-4 py-2.5"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr class={`border-b border-white/[0.03] last:border-0 ${r.id === vendor.id ? 'bg-[#d4a706]/[0.04]' : ''}`}>
+              <td class="px-4 py-3">
+                <a href={`/vendor/${r.slug}/`} class="text-slate-100 hover:text-[#d4a706] transition-colors" style="font-family: 'IBM Plex Sans', sans-serif;">
+                  {r.name}{r.id === vendor.id && <span class="ml-1.5 text-[10px] text-[#d4a706] uppercase tracking-wider">· current</span>}
+                </a>
+              </td>
+              <td class="px-4 py-3 text-center tabular-nums text-slate-300" style="font-family: 'IBM Plex Mono', monospace;">
+                {r.trust_score != null ? Math.round(r.trust_score) : '—'}
+              </td>
+              <td class="px-4 py-3 text-center hidden sm:table-cell" style="font-family: 'IBM Plex Mono', monospace;">
+                {r.coa_available ? <span class="text-[#7dd3c0]">●</span> : <span class="text-slate-700">○</span>}
+              </td>
+              <td class="px-4 py-3 text-center hidden sm:table-cell" style="font-family: 'IBM Plex Mono', monospace;">
+                {r.third_party_tested ? <span class="text-[#7dd3c0]">●</span> : <span class="text-slate-700">○</span>}
+              </td>
+              <td class="px-4 py-3 hidden md:table-cell text-slate-300 tabular-nums text-xs" style="font-family: 'IBM Plex Mono', monospace;">
+                {priceFmt(r.price_range_min_usd, r.price_range_max_usd)}
+              </td>
+              <td class="px-4 py-3 text-right">
+                {r.affiliate_url && !r.affiliate_url.includes('REPLACE_ME') ? (
+                  <a
+                    href={r.affiliate_url}
+                    target="_blank"
+                    rel="sponsored nofollow noopener"
+                    class="inline-block text-[11px] tracking-[0.14em] uppercase text-[#d4a706] hover:text-[#f0bc10] transition-colors"
+                    style="font-family: 'IBM Plex Mono', monospace;"
+                    data-plausible-event-name="Outbound: Vendor Affiliate"
+                    data-plausible-event-program={r.slug}
+                    data-plausible-event-location="comparison-table"
+                  >
+                    Shop →
+                  </a>
+                ) : (
+                  <span class="text-slate-700">—</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+)}

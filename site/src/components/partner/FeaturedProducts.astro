@@ -1,0 +1,70 @@
+---
+import type { Vendor, VendorProduct } from '../../lib/types';
+import { productAffiliateUrl } from '../../lib/affiliate-links';
+
+interface Props {
+  vendor: Vendor;
+  products: VendorProduct[];
+}
+
+const { vendor, products } = Astro.props;
+
+const isPartnerMode =
+  vendor.affiliate_tier === 1 &&
+  vendor.affiliate_url != null &&
+  !vendor.affiliate_url.includes('REPLACE_ME');
+
+function toNum(v: unknown): number | null {
+  if (v == null) return null;
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function priceFmt(n: number | null): string {
+  if (n == null) return '—';
+  return n >= 100 ? `$${Math.round(n)}` : `$${n.toFixed(n % 1 === 0 ? 0 : 2)}`;
+}
+---
+
+{isPartnerMode && products.length > 0 && (
+  <section class="mb-8">
+    <header class="flex items-baseline justify-between mb-4">
+      <h2 class="text-lg font-semibold text-slate-100" style="font-family: 'IBM Plex Sans', sans-serif;">
+        Top Products at {vendor.name}
+      </h2>
+      <span class="text-[10px] uppercase tracking-[0.18em] text-slate-500" style="font-family: 'IBM Plex Mono', monospace;">
+        {products.length} shown
+      </span>
+    </header>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      {products.map((p) => {
+        const href = productAffiliateUrl(p.url, vendor.product_ref_param);
+        const price = toNum(p.price_usd);
+        return (
+          <a
+            href={href}
+            target="_blank"
+            rel="sponsored nofollow noopener"
+            class="group flex flex-col justify-between p-4 bg-[#0d1220]/70 border border-white/[0.05] hover:border-[#d4a706]/40 transition-colors duration-150"
+            data-plausible-event-name="Outbound: Vendor Product"
+            data-plausible-event-program={vendor.slug}
+            data-plausible-event-product={p.slug}
+          >
+            <div class="text-sm text-slate-100 leading-snug mb-2 group-hover:text-[#d4a706] transition-colors" style="font-family: 'IBM Plex Sans', sans-serif;">
+              {p.name}
+            </div>
+            <div class="flex items-baseline justify-between mt-3">
+              <span class="text-base text-slate-200 tabular-nums" style="font-family: 'IBM Plex Mono', monospace;">
+                {priceFmt(price)}
+              </span>
+              <span class="text-[11px] tracking-[0.16em] uppercase text-slate-500 group-hover:text-[#d4a706] transition-colors" style="font-family: 'IBM Plex Mono', monospace;">
+                Buy →
+              </span>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  </section>
+)}

@@ -1,0 +1,60 @@
+---
+import type { Vendor } from '../../lib/types';
+import TrustScore from '../TrustScore.astro';
+
+interface Props {
+  vendor: Vendor;
+}
+
+const { vendor } = Astro.props;
+
+const isPartnerMode =
+  vendor.affiliate_tier === 1 &&
+  vendor.affiliate_url != null &&
+  !vendor.affiliate_url.includes('REPLACE_ME');
+---
+
+{isPartnerMode && (
+  <section class="relative mb-8 p-6 sm:p-8 bg-gradient-to-br from-[#1a2033] to-[#0d1220] border border-[#d4a706]/30 rounded-lg overflow-hidden">
+    <span
+      class="absolute top-3 right-4 text-[9px] tracking-[0.22em] uppercase text-slate-500"
+      style="font-family: 'IBM Plex Mono', monospace;"
+    >
+      Sponsored
+    </span>
+
+    <div class="flex flex-col sm:flex-row items-start gap-5">
+      <TrustScore score={vendor.trust_score} grade={(vendor as any).trust_grade ?? vendor.trust_label} />
+
+      <div class="flex-1 min-w-0">
+        <h1 class="text-2xl sm:text-3xl font-bold text-slate-100 mb-2" style="font-family: 'DM Serif Display', serif;">
+          {vendor.name}
+        </h1>
+        {vendor.deal_copy && (
+          <p class="text-[#d4a706] text-base sm:text-lg mb-4 leading-snug" style="font-family: 'IBM Plex Sans', sans-serif;">
+            {vendor.deal_copy}
+          </p>
+        )}
+
+        <a
+          href={vendor.affiliate_url!}
+          target="_blank"
+          rel="sponsored nofollow noopener"
+          class="inline-flex items-center gap-3 px-6 py-3.5 bg-[#d4a706] hover:bg-[#f0bc10] text-[#0a0f1e] font-semibold rounded-md transition-colors duration-200"
+          style="font-family: 'IBM Plex Sans', sans-serif; box-shadow: 0 0 32px rgba(212, 167, 6, 0.25);"
+          data-plausible-event-name="Outbound: Vendor Hero CTA"
+          data-plausible-event-program={vendor.slug}
+          data-plausible-event-location="hero"
+        >
+          <span>Shop at {vendor.name}</span>
+          <span>→</span>
+        </a>
+
+        <p class="mt-3 text-[11px] text-slate-500 leading-relaxed">
+          Commission link. Does not affect trust score.
+          <a href="/affiliate-disclosure/" class="text-slate-400 hover:text-slate-200 border-b border-slate-600/40 pb-px">Disclosure</a>.
+        </p>
+      </div>
+    </div>
+  </section>
+)}

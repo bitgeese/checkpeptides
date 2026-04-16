@@ -1,0 +1,55 @@
+---
+import type { Vendor } from '../../lib/types';
+
+interface Props {
+  vendor: Vendor;
+}
+
+const { vendor } = Astro.props;
+
+const isPartnerMode =
+  vendor.affiliate_tier === 1 &&
+  vendor.affiliate_url != null &&
+  !vendor.affiliate_url.includes('REPLACE_ME');
+
+interface Tile {
+  label: string;
+  value: string;
+}
+
+const tiles: Tile[] = [];
+
+if (vendor.deal_copy) {
+  tiles.push({ label: 'Offer', value: vendor.deal_copy });
+}
+if (vendor.shipping_countries && vendor.shipping_countries.length > 0) {
+  tiles.push({ label: 'Ships to', value: vendor.shipping_countries.join(' · ') });
+}
+if (vendor.lab_partner || vendor.coa_available) {
+  tiles.push({
+    label: 'Verification',
+    value: vendor.lab_partner ? `Lab: ${vendor.lab_partner}` : 'COA available',
+  });
+}
+const paymentMethods: string[] = [];
+if (vendor.accepts_credit_card) paymentMethods.push('Credit card');
+if (vendor.accepts_crypto) paymentMethods.push('Crypto');
+if (paymentMethods.length > 0) {
+  tiles.push({ label: 'Payment', value: paymentMethods.join(' · ') });
+}
+---
+
+{isPartnerMode && tiles.length > 0 && (
+  <section class="mb-6 grid grid-cols-2 md:grid-cols-4 gap-3">
+    {tiles.map((t) => (
+      <div class="bg-[#0d1220]/70 border border-white/[0.05] p-4">
+        <div class="text-[9px] uppercase tracking-[0.22em] text-slate-500 mb-1.5" style="font-family: 'IBM Plex Mono', monospace;">
+          {t.label}
+        </div>
+        <div class="text-sm text-slate-200 leading-snug" style="font-family: 'IBM Plex Sans', sans-serif;">
+          {t.value}
+        </div>
+      </div>
+    ))}
+  </section>
+)}

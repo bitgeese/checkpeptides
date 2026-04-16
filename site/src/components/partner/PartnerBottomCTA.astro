@@ -1,0 +1,43 @@
+---
+import type { Vendor } from '../../lib/types';
+
+interface Props {
+  vendor: Vendor;
+}
+
+const { vendor } = Astro.props;
+
+const isPartnerMode =
+  vendor.affiliate_tier === 1 &&
+  vendor.affiliate_url != null &&
+  !vendor.affiliate_url.includes('REPLACE_ME');
+---
+
+{isPartnerMode && (
+  <section class="mt-8 p-6 sm:p-8 bg-gradient-to-br from-[#1a2033] to-[#0d1220] border border-[#d4a706]/30 rounded-lg text-center">
+    <h2 class="text-xl sm:text-2xl text-slate-100 mb-3" style="font-family: 'DM Serif Display', serif;">
+      Ready to shop at {vendor.name}?
+    </h2>
+    {vendor.deal_copy && (
+      <p class="text-[#d4a706] text-base mb-5" style="font-family: 'IBM Plex Sans', sans-serif;">
+        {vendor.deal_copy}
+      </p>
+    )}
+    <a
+      href={vendor.affiliate_url!}
+      target="_blank"
+      rel="sponsored nofollow noopener"
+      class="inline-flex items-center gap-3 px-6 py-3.5 bg-[#d4a706] hover:bg-[#f0bc10] text-[#0a0f1e] font-semibold rounded-md transition-colors duration-200"
+      style="font-family: 'IBM Plex Sans', sans-serif;"
+      data-plausible-event-name="Outbound: Vendor Hero CTA"
+      data-plausible-event-program={vendor.slug}
+      data-plausible-event-location="bottom"
+    >
+      <span>Shop at {vendor.name}</span>
+      <span>→</span>
+    </a>
+    <p class="mt-3 text-[11px] text-slate-500">
+      Sponsored link. Does not affect trust score.
+    </p>
+  </section>
+)}
