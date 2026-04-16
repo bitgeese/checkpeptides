@@ -22,3 +22,36 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy projects/checkpeptides/site/dist --project-name checkpeptides --commit-dirty=true
+      - name: Ping IndexNow (peptide + vendor + use-case pages)
+        run: |
+          curl -sS -X POST "https://api.indexnow.org/IndexNow" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "host": "checkpeptides.com",
+              "key": "5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c",
+              "keyLocation": "https://checkpeptides.com/5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c.txt",
+              "urlList": [
+                "https://checkpeptides.com/",
+                "https://checkpeptides.com/peptides/",
+                "https://checkpeptides.com/vendors/",
+                "https://checkpeptides.com/sitemap-index.xml",
+                "https://checkpeptides.com/peptide/semaglutide/",
+                "https://checkpeptides.com/peptide/tirzepatide/",
+                "https://checkpeptides.com/peptide/bpc-157/",
+                "https://checkpeptides.com/peptide/tb-500/",
+                "https://checkpeptides.com/peptide/sermorelin/",
+                "https://checkpeptides.com/peptide/ipamorelin/",
+                "https://checkpeptides.com/peptide/cjc-1295/",
+                "https://checkpeptides.com/peptide/ghk-cu/",
+                "https://checkpeptides.com/peptide/retatrutide/",
+                "https://checkpeptides.com/peptide/selank/",
+                "https://checkpeptides.com/vendor/swiss-chems/",
+                "https://checkpeptides.com/vendor/sports-technology-labs/",
+                "https://checkpeptides.com/vendor/loti-labs/",
+                "https://checkpeptides.com/vendor/paradigm-peptides/",
+                "https://checkpeptides.com/vendor/behemoth-labz/",
+                "https://checkpeptides.com/peptides/weight-loss/",
+                "https://checkpeptides.com/peptides/anti-aging/",
+                "https://checkpeptides.com/peptides/muscle-growth/"
+              ]
+            }' || echo "IndexNow ping failed (non-blocking)"
