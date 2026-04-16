@@ -186,8 +186,29 @@ export async function getVendorBySlug(slug: string) {
   return rows[0] || null;
 }
 
+export async function getTier1Partners() {
+  return queryWithRetry(
+    `SELECT * FROM vendors
+     WHERE affiliate_tier = 1
+       AND affiliate_url IS NOT NULL
+       AND affiliate_url NOT LIKE '%REPLACE_ME%'
+       AND (operational_status IS NULL OR operational_status = 'live')
+     ORDER BY trust_score DESC NULLS LAST`
+  );
+}
+
 export async function getReputationForVendor(vendorId: number) {
   return queryWithRetry('SELECT * FROM vendor_reputation WHERE vendor_id = $1 ORDER BY scraped_at DESC', [vendorId]);
+}
+
+export async function getProductsForVendor(vendorId: number, limit = 12) {
+  return queryWithRetry(
+    `SELECT * FROM vendor_products
+     WHERE vendor_id = $1 AND in_stock = TRUE
+     ORDER BY price_usd ASC NULLS LAST
+     LIMIT $2`,
+    [vendorId, limit]
+  );
 }
 
 // Use case queries

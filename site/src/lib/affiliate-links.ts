@@ -47,3 +47,18 @@ export function getVendorCTA(vendor: Vendor): VendorCTAData {
     rel: 'noopener noreferrer',
   };
 }
+
+/**
+ * Append an affiliate ref param to a clean product URL.
+ *
+ * Scraped product URLs are stored clean in vendor_products — the ref param
+ * lives on the vendor row (`product_ref_param`) so changing ref codes doesn't
+ * require rescraping. Handles URLs that already carry query params by joining
+ * with `&` instead of `?`.
+ */
+export function productAffiliateUrl(productUrl: string, refParam: string | null): string {
+  if (!refParam) return productUrl;
+  const paramBody = refParam.startsWith('?') ? refParam.slice(1) : refParam;
+  const sep = productUrl.includes('?') ? '&' : '?';
+  return `${productUrl}${sep}${paramBody}`;
+}
