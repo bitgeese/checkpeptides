@@ -13,6 +13,9 @@ export interface Peptide {
   trust_label: string | null;
   evidence_summary: string | null;
   primary_use_cases: string[] | null;
+  // Deep content fields (added by migration 003)
+  llm_analysis: string | null;
+  llm_faqs: { question: string; answer: string }[] | null;
   created_at: string;
   updated_at: string;
 }

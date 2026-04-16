@@ -15,6 +15,7 @@ STEPS = [
     'fetch_vendors.py',
     'compute_trust_scores.py',
     'enrich_with_llm.py',
+    'enrich_deep_content.py',
 ]
 
 

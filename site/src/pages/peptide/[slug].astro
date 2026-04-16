@@ -90,30 +90,38 @@ const drugSchema = isApproved ? {
   url: `https://checkpeptides.com/peptide/${peptide.slug}/`,
 };
 
-// FAQ schema
-const faqEntries: { question: string; answer: string }[] = [];
+// FAQ schema — prefer unique LLM-generated FAQs stored in DB; fall back to
+// templated entries when llm_faqs hasn't been generated yet for this peptide.
+let faqEntries: { question: string; answer: string }[] = [];
 
-faqEntries.push({
-  question: `Is ${peptide.name} FDA approved?`,
-  answer: isApproved
-    ? `Yes, ${peptide.name} is FDA approved.`
-    : isCategory2
-      ? `No, ${peptide.name} is not FDA approved. It is classified as FDA Category 2 and is banned from compounding pharmacies.`
-      : `No, ${peptide.name} has not been approved by the FDA for human therapeutic use. It is sold as a research chemical.`,
-});
-
-if (trialCount > 0) {
+if (Array.isArray(peptide.llm_faqs) && peptide.llm_faqs.length > 0) {
+  faqEntries = peptide.llm_faqs.filter(
+    (f): f is { question: string; answer: string } =>
+      !!f && typeof f.question === 'string' && typeof f.answer === 'string'
+  );
+} else {
+  // Fallback templated FAQs (kept so pages still have structured data during
+  // the rollout window before llm_faqs is populated for every peptide).
   faqEntries.push({
-    question: `How many clinical trials has ${peptide.name} been studied in?`,
-    answer: `${peptide.name} has been studied in ${trialCount} registered clinical trial${trialCount !== 1 ? 's' : ''}. CheckPeptides tracks phase, status, and sponsor data for each trial.`,
+    question: `Is ${peptide.name} FDA approved?`,
+    answer: isApproved
+      ? `Yes, ${peptide.name} is FDA approved.`
+      : isCategory2
+        ? `No, ${peptide.name} is not FDA approved. It is classified as FDA Category 2 and is banned from compounding pharmacies.`
+        : `No, ${peptide.name} has not been approved by the FDA for human therapeutic use. It is sold as a research chemical.`,
   });
-}
-
-if (peptide.trust_score !== null) {
-  faqEntries.push({
-    question: `What is the trust score for ${peptide.name}?`,
-    answer: `${peptide.name} has a CheckPeptides trust score of ${peptide.trust_score}/100 (grade: ${grade ?? 'N/A'}). This score is based on clinical trial volume, research paper quality, FDA data, and evidence classification.`,
-  });
+  if (trialCount > 0) {
+    faqEntries.push({
+      question: `How many clinical trials has ${peptide.name} been studied in?`,
+      answer: `${peptide.name} has been studied in ${trialCount} registered clinical trial${trialCount !== 1 ? 's' : ''}. CheckPeptides tracks phase, status, and sponsor data for each trial.`,
+    });
+  }
+  if (peptide.trust_score !== null) {
+    faqEntries.push({
+      question: `What is the trust score for ${peptide.name}?`,
+      answer: `${peptide.name} has a CheckPeptides trust score of ${peptide.trust_score}/100 (grade: ${grade ?? 'N/A'}). This score is based on clinical trial volume, research paper quality, FDA data, and evidence classification.`,
+    });
+  }
 }
 
 const faqSchema = {
@@ -176,13 +184,21 @@ const faqSchema = {
       <!-- Main Content -->
       <div class="lg:col-span-2 space-y-6">
 
-        <!-- LLM Summary -->
-        {(peptide.evidence_summary || peptide.description) && (
+        <!-- Overview — prefer deep llm_analysis (400-500 words) over short evidence_summary -->
+        {(peptide.llm_analysis || peptide.evidence_summary || peptide.description) && (
           <div class="glass-card p-6 sm:p-8">
             <h2 class="text-lg text-white mb-4" style="font-family: 'DM Serif Display', serif;">Overview</h2>
-            <p class="text-[#94a3b8] leading-relaxed text-[15px]">
-              {peptide.evidence_summary ?? peptide.description}
-            </p>
+            {peptide.llm_analysis ? (
+              <div class="text-[#94a3b8] leading-relaxed text-[15px] space-y-4">
+                {peptide.llm_analysis.split(/\n\s*\n/).filter(Boolean).map(para => (
+                  <p>{para.trim()}</p>
+                ))}
+              </div>
+            ) : (
+              <p class="text-[#94a3b8] leading-relaxed text-[15px]">
+                {peptide.evidence_summary ?? peptide.description}
+              </p>
+            )}
             {peptide.mechanism && (
               <div class="mt-5 pt-5 border-t border-white/[0.06]">
                 <p class="text-[10px] font-semibold text-[#64748b] uppercase tracking-widest mb-2">Mechanism of Action</p>
